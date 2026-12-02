@@ -1,17 +1,17 @@
 {
-  "version": "1.2.56+141733.a87f2c7ad8f0",
+  "version": "1.2.58+191830.dd993d4e13df",
   "systems": {
     "x86_64-linux": {
-      "url": "https://sfc-repo.snowflakecomputing.com/cortex-code-cli/a4643c4278/1.2.56%2B141733.a87f2c7ad8f0/coco-1.2.56%2B141733.a87f2c7ad8f0-linux-amd64.tar.gz",
-      "sha256": "13b9d42ffdb3233304fffa9176e513cd91f3272a24b31a2b1547c8b19af59028"
+      "url": "https://sfc-repo.snowflakecomputing.com/cortex-code-cli/a4643c4278/1.2.58%2B191830.dd993d4e13df/coco-1.2.58%2B191830.dd993d4e13df-linux-amd64.tar.gz",
+      "sha256": "af30ee47258ee9d86c0c8d13daa29d3b16716a218def5d0a9a5dc23e8bf9f2bc"
     },
     "aarch64-linux": {
-      "url": "https://sfc-repo.snowflakecomputing.com/cortex-code-cli/a4643c4278/1.2.56%2B141733.a87f2c7ad8f0/coco-1.2.56%2B141733.a87f2c7ad8f0-linux-arm64.tar.gz",
-      "sha256": "73220d66fd3b92691a9475b329c8d2fdf333de9cc5569776a8a582cfe768a878"
+      "url": "https://sfc-repo.snowflakecomputing.com/cortex-code-cli/a4643c4278/1.2.58%2B191830.dd993d4e13df/coco-1.2.58%2B191830.dd993d4e13df-linux-arm64.tar.gz",
+      "sha256": "e2ff3d9d32733c5f5a4ecf87c5ce41b2539144b4edb07520ce0f77dbe03f43dd"
     },
     "aarch64-darwin": {
-      "url": "https://sfc-repo.snowflakecomputing.com/cortex-code-cli/a4643c4278/1.2.56%2B141733.a87f2c7ad8f0/coco-1.2.56%2B141733.a87f2c7ad8f0-darwin-arm64.tar.gz",
-      "sha256": "fa3e9bb06998767a12ff627270ef67dbc3a1ee4e7714f1a53efaefff290c1cfb"
+      "url": "https://sfc-repo.snowflakecomputing.com/cortex-code-cli/a4643c4278/1.2.58%2B191830.dd993d4e13df/coco-1.2.58%2B191830.dd993d4e13df-darwin-arm64.tar.gz",
+      "sha256": "72c32c9e99cd48f540f28fd08fc84bdacf8642e16bc0849ecba445effd6c8408"
     }
   },
   "acp": {

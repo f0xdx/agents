@@ -1,17 +1,17 @@
 {
-  "version": "2.10.0",
+  "version": "2.11.1",
   "systems": {
     "x86_64-linux": {
-      "url": "https://jetbrains-central-cli.s3.eu-west-1.amazonaws.com/central/2.10.0/central_2.10.0_linux_x86_64.tar.gz",
-      "sha256": "d2963666a245f964f1d7f3ce3f905fffd49469e745de0ab900bfdef08b3b79c1"
+      "url": "https://jetbrains-central-cli.s3.eu-west-1.amazonaws.com/central/2.11.1/central_2.11.1_linux_x86_64.tar.gz",
+      "sha256": "937b94de65435912f63e816c5a47b4fedd4eaf8770ff79648bfdd44b4eedf4e3"
     },
     "aarch64-linux": {
-      "url": "https://jetbrains-central-cli.s3.eu-west-1.amazonaws.com/central/2.10.0/central_2.10.0_linux_arm64.tar.gz",
-      "sha256": "0cd9c9145075ca198fdbd48e473d887ebf0008f9cb5bde5eba2d6f782910ff2c"
+      "url": "https://jetbrains-central-cli.s3.eu-west-1.amazonaws.com/central/2.11.1/central_2.11.1_linux_arm64.tar.gz",
+      "sha256": "10992908fd23c3a1a42b2affdc00f5c2613d615489d0f54b78998f6ace556e81"
     },
     "aarch64-darwin": {
-      "url": "https://jetbrains-central-cli.s3.eu-west-1.amazonaws.com/central/2.10.0/central_2.10.0_darwin_arm64.tar.gz",
-      "sha256": "ad63015dfa08e7117ffa66076a4fde7d027d877668c29e5759f5933036f27adc"
+      "url": "https://jetbrains-central-cli.s3.eu-west-1.amazonaws.com/central/2.11.1/central_2.11.1_darwin_arm64.tar.gz",
+      "sha256": "dae2f521e0ec3fd655f944fdf19c6919312a793b660c14195becfad63ae473bd"
     }
   }
 }

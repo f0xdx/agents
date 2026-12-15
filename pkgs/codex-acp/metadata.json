@@ -1,11 +1,11 @@
 {
-  "version": "2.14.1",
+  "version": "2.15.0",
   "registryId": "codex-acp",
   "npmPackage": "@agentclientprotocol/codex-acp",
   "distribution": {
     "type": "npx",
-    "tarball": "https://registry.npmjs.org/@agentclientprotocol/codex-acp/-/codex-acp-2.14.1.tgz",
-    "sha256": "405dabd67d753b37ebff047ec634ba8df9e603d2549351498d0557d32a42be1e"
+    "tarball": "https://registry.npmjs.org/@agentclientprotocol/codex-acp/-/codex-acp-2.15.0.tgz",
+    "sha256": "308b00d53f193091c1faf16d85e67e8234bde118ccd30140ecc01af33d79a70d"
   },
   "systems": {
     "x86_64-linux": {},

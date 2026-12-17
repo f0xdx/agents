@@ -55,6 +55,7 @@
           pkgs.scc
           pkgs.shellcheck
           pkgs.shfmt
+          pkgs.rumdl
           pkgs.nixfmt
           pkgs.statix
           pkgs.deadnix
@@ -113,6 +114,7 @@
             pkgs.just
             pkgs.nixfmt
             pkgs.shfmt
+            pkgs.rumdl
             pkgs.findutils
           ];
           text = ''
@@ -128,6 +130,8 @@
           nix-diagnose = mkJustCheck "nix-diagnose" "lint-nix-diagnose" [ pkgs.nixf-diagnose ];
           shell-format = mkJustCheck "shell-format" "fmt-check-shell" [ pkgs.shfmt ];
           shellcheck = mkJustCheck "shellcheck" "lint-shell" [ pkgs.shellcheck ];
+          markdown-format = mkJustCheck "markdown-format" "fmt-check-md" [ pkgs.rumdl ];
+          markdown-lint = mkJustCheck "markdown-lint" "lint-md" [ pkgs.rumdl ];
           justfile-format = mkJustCheck "justfile-format" "fmt-check-just" [ ];
         };
 
@@ -139,7 +143,7 @@
           shellHook = ''
             echo "Nix Flakes Management Shell"
             echo "Task runner: run 'just' (or 'just --list') to see all update, format, lint, check, and build targets"
-            echo "Dev tools: just, scc, shellcheck, shfmt, nixfmt, statix, deadnix, nixf-diagnose, nixd"
+            echo "Dev tools: just, scc, shellcheck, shfmt, rumdl, nixfmt, statix, deadnix, nixf-diagnose, nixd"
           '';
         };
 

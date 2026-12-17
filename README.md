@@ -2,23 +2,36 @@
 
 [![Update Flakes](https://github.com/f0xdx/agents/actions/workflows/update-flakes.yml/badge.svg)](https://github.com/f0xdx/agents/actions/workflows/update-flakes.yml)
 
-A curated collection of [Nix Flakes](https://nixos.wiki/wiki/Flakes), [Home Manager](https://github.com/nix-community/home-manager) modules, and Nixpkgs overlays for AI coding agents, [Agent Client Protocol (ACP)](https://agentclientprotocol.com/) adapters, and cross-harness agent tools.
+A curated collection of [Nix Flakes](https://nixos.wiki/wiki/Flakes),
+[Home Manager](https://github.com/nix-community/home-manager) modules, and
+Nixpkgs overlays for AI coding agents,
+[Agent Client Protocol (ACP)](https://agentclientprotocol.com/) adapters, and
+cross-harness agent tools.
 
-All packages are updated daily via automated CI, locked with fixed-output hashes for pure Nix evaluation, and supported across `x86_64-linux`, `aarch64-linux`, and `aarch64-darwin`.
+All packages are updated daily via automated CI, locked with fixed-output hashes
+for pure Nix evaluation, and supported across `x86_64-linux`, `aarch64-linux`,
+and `aarch64-darwin`.
 
 > [!NOTE]
 > This project is in alpha state, so expect breaking changes.
 
 ## Overview
 
-This repository complements upstream Home Manager by packaging agent tooling where upstream gaps exist:
+This repository complements upstream Home Manager by packaging agent tooling
+where upstream gaps exist:
 
-* Standalone CLI coding agents not yet available in upstream Nixpkgs or Home Manager (`pkgs/agents/`)
-* Companion ACP adapter servers for upstream agents that do not natively speak ACP (`pkgs/acp/`)
+* Standalone CLI coding agents not yet available in upstream Nixpkgs or Home
+  Manager (`pkgs/agents/`)
+* Companion ACP adapter servers for upstream agents that do not natively speak
+  ACP (`pkgs/acp/`)
 * Cross-harness agent tools and bridging utilities (`pkgs/tools/`)
-* A uniform Home Manager ACP contract (`programs.<agent>.acp.{enable,command,args,env}`) so editors like Zed, Neovim, and Emacs can configure any agent's ACP server identically
+* A uniform Home Manager ACP contract
+  (`programs.<agent>.acp.{enable,command,args,env}`) so editors like Zed,
+  Neovim, and Emacs can configure any agent's ACP server identically
 
-Each tool lives in its own self-contained flake under [`pkgs/`](./pkgs) and can be consumed either individually (`?dir=pkgs/<category>/<name>`) or through the root aggregate flake.
+Each tool lives in its own self-contained flake under [`pkgs/`](./pkgs) and can
+be consumed either individually (`?dir=pkgs/<category>/<name>`) or through the
+root aggregate flake.
 
 ---
 
@@ -27,22 +40,24 @@ Each tool lives in its own self-contained flake under [`pkgs/`](./pkgs) and can 
 ### Agent CLIs (`pkgs/agents/`)
 
 | Package | Attribute | Description | ACP Support | License | Sub-Flake |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Junie | `junie` | JetBrains Junie CLI coding agent | Native (`junie --acp=true`) | Proprietary ([Terms](https://junie.jetbrains.com/)) | [`pkgs/agents/junie`](./pkgs/agents/junie) |
 | Cortex Code | `cortex-code` | Snowflake Cortex Code CLI agent (`coco`) | Native (`cortex-code acp serve`) | Proprietary ([Terms](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli)) | [`pkgs/agents/cortex-code`](./pkgs/agents/cortex-code) |
 
 ### Standalone ACP Bridges (`pkgs/acp/`)
 
-Companion bridges from the [ACP Registry](https://github.com/agentclientprotocol/registry) for agents whose CLI is already packaged in upstream Home Manager:
+Companion bridges from the
+[ACP Registry](https://github.com/agentclientprotocol/registry) for agents whose
+CLI is already packaged in upstream Home Manager:
 
 | Package | Attribute | Description | Upstream Distribution | License | Sub-Flake |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Codex ACP | `codex-acp` | OpenAI Codex ACP adapter | npm (`@agentclientprotocol/codex-acp`) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | [`pkgs/acp/codex-acp`](./pkgs/acp/codex-acp) |
 
 ### Agent Tools & Harness Bridges (`pkgs/tools/`)
 
 | Package | Attribute | Description | Binaries | License | Sub-Flake |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Air CLI | `air-cli` | JetBrains Air CLI local proxy and harness bridge connecting agents to JetBrains AI | `air` (plus optional `air-<agent>` wrappers via HM) | Proprietary ([User Agreement](https://www.jetbrains.com/legal/docs/terms/jetbrains-ai-platform/)) | [`pkgs/tools/air-cli`](./pkgs/tools/air-cli) |
 
 ---
@@ -64,7 +79,8 @@ nix run github:f0xdx/agents#air-cli -- --help
 
 ### 1. Add to Your `flake.nix`
 
-You can reference either the root repository flake (to access all packages, modules, and overlays) or an individual sub-flake using `?dir=`:
+You can reference either the root repository flake (to access all packages,
+modules, and overlays) or an individual sub-flake using `?dir=`:
 
 ```nix
 {
@@ -84,7 +100,8 @@ You can reference either the root repository flake (to access all packages, modu
 
 ### 2. Home Manager Configuration
 
-Import the desired module(s) from `agents.homeManagerModules` (or from the individual sub-flake):
+Import the desired module(s) from `agents.homeManagerModules` (or from the
+individual sub-flake):
 
 ```nix
 { inputs, ... }:
@@ -129,7 +146,9 @@ Import the desired module(s) from `agents.homeManagerModules` (or from the indiv
 
 #### Consuming the Uniform ACP Contract in Editors
 
-Every agent module in this repository exposes read-only `acp.command`, `acp.args`, and `acp.env` options when `acp.enable = true`. You can wire them directly into your editor configuration (such as Zed):
+Every agent module in this repository exposes read-only `acp.command`,
+`acp.args`, and `acp.env` options when `acp.enable = true`. You can wire them
+directly into your editor configuration (such as Zed):
 
 ```nix
 { config, ... }:
@@ -151,7 +170,8 @@ Every agent module in this repository exposes read-only `acp.command`, `acp.args
 
 ### 3. Nixpkgs Overlays & Development Shells
 
-Apply `agents.overlays.default` (or a tool-specific overlay such as `agents.overlays.junie`) to expose the packages directly on `pkgs`:
+Apply `agents.overlays.default` (or a tool-specific overlay such as
+`agents.overlays.junie`) to expose the packages directly on `pkgs`:
 
 ```nix
 {
@@ -186,19 +206,31 @@ Apply `agents.overlays.default` (or a tool-specific overlay such as `agents.over
 
 ## Licenses & Unfree Packages
 
-Several upstream agent binaries and tools packaged in this repository are distributed under proprietary licenses:
+Several upstream agent binaries and tools packaged in this repository are
+distributed under proprietary licenses:
 
-* Junie is governed by the [JetBrains Junie License Terms](https://junie.jetbrains.com/)
-* Cortex Code is governed by the [Snowflake Cortex Code CLI Terms](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli)
-* Air CLI is governed by the [JetBrains Air User Agreement](https://www.jetbrains.com/legal/docs/terms/jetbrains-ai-platform/)
+* Junie is governed by the
+  [JetBrains Junie License Terms](https://junie.jetbrains.com/)
+* Cortex Code is governed by the
+  [Snowflake Cortex Code CLI Terms](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli)
+* Air CLI is governed by the
+  [JetBrains Air User Agreement](https://www.jetbrains.com/legal/docs/terms/jetbrains-ai-platform/)
 
-To allow pure flake evaluation (`nix build`, `nix run`) without requiring global `--impure` flags or system-wide `allowUnfree = true`, this repository configures a scoped `allowUnfreePredicate` limited strictly to the unfree packages managed here (`junie`, `cortex-code`, and `air-cli`). By using these flakes, you acknowledge and agree to the respective upstream license terms. Open-source packages in this collection (such as `codex-acp` under Apache-2.0) are governed by their respective permissive licenses.
+To allow pure flake evaluation (`nix build`, `nix run`) without requiring global
+`--impure` flags or system-wide `allowUnfree = true`, this repository configures
+a scoped `allowUnfreePredicate` limited strictly to the unfree packages managed
+here (`junie`, `cortex-code`, and `air-cli`). By using these flakes, you
+acknowledge and agree to the respective upstream license terms. Open-source
+packages in this collection (such as `codex-acp` under Apache-2.0) are governed
+by their respective permissive licenses.
 
 ---
 
 ## Maintenance & Contributing
 
-All flakes in this repository are automatically checked and updated daily via GitHub Actions. Inside `nix develop`, all project tasks are exposed via [`just`](./justfile):
+All flakes in this repository are automatically checked and updated daily via
+GitHub Actions. Inside `nix develop`, all project tasks are exposed via
+[`just`](./justfile):
 
 ```bash
 # List all update, format, lint, check, and build targets
@@ -214,6 +246,9 @@ just lint
 just verify
 ```
 
-You can also run update apps directly without entering the dev shell (`nix run .#update-flakes`, `nix run .#update-junie`, etc.).
+You can also run update apps directly without entering the dev shell
+(`nix run .#update-flakes`, `nix run .#update-junie`, etc.).
 
-For full details on the repository architecture, adding new agents, ACP bridges, or tools, running the local development shell, and how automated daily updates and AI failure triage work, see [CONTRIBUTING.md](./CONTRIBUTING.md).
+For full details on the repository architecture, adding new agents, ACP bridges,
+or tools, running the local development shell, and how automated daily updates
+and AI failure triage work, see [CONTRIBUTING.md](./CONTRIBUTING.md).

@@ -25,3 +25,7 @@ simplify = false
 [justfile]
 indent_style = space
 indent_size = 4
+
+# Match `.rumdl.toml` 80-character Markdown line length
+[*.md]
+max_line_length = 80

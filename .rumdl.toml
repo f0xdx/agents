@@ -1,0 +1,54 @@
+# rumdl configuration for this repository (https://github.com/rvben/rumdl).
+# Enforces 80-character wrapped prose, asterisk unordered lists, and clean GFM style.
+
+[global]
+flavor = "gfm"
+line-length = 80
+respect-gitignore = true
+cache = false
+
+# Use ATX headings (`#`, `##`, `###`) consistently
+[MD003]
+style = "atx"
+
+# Use `*` for unordered list items
+[MD004]
+style = "asterisk"
+
+# Use 2-space indentation for nested unordered lists
+[MD007]
+indent = 2
+
+# Enforce 80-character line length with automatic word-wrap reflow on `rumdl fmt`
+[MD013]
+line-length = 80
+reflow = true
+reflow-mode = "normalize"
+code-blocks = false
+tables = false
+headings = true
+ignore-link-urls = true
+
+# Consistent horizontal rules, fenced backtick code blocks, and asterisk emphasis
+[MD035]
+style = "---"
+
+[MD046]
+style = "fenced"
+
+[MD048]
+style = "backtick"
+
+[MD049]
+style = "asterisk"
+
+[MD050]
+style = "asterisk"
+
+# Leading and trailing pipes with compact single-space cell padding in GFM tables
+[MD055]
+style = "leading_and_trailing"
+
+[MD060]
+enabled = true
+style = "compact"

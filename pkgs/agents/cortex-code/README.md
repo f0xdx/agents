@@ -1,6 +1,8 @@
 # Cortex Code Nix Flake
 
-This flake provides the [Snowflake Cortex Code CLI Agent](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli) (`coco`) as a Nix package and Home Manager module.
+This flake provides the
+[Snowflake Cortex Code CLI Agent](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli)
+(`coco`) as a Nix package and Home Manager module.
 
 ## Usage
 
@@ -61,18 +63,21 @@ In your Home Manager configuration:
 
 ## Maintenance
 
-The binary metadata (URLs and SHA-256 hashes) is stored in `metadata.json`. 
-To update to the latest version of Cortex Code, run the update command from the root repository:
+The binary metadata (URLs and SHA-256 hashes) is stored in `metadata.json`. To
+update to the latest version of Cortex Code, run the update command from the
+root repository:
 
 ```bash
 nix run .#update-cortex-code
 ```
 
-Alternatively, you can use the unified `.agents/skills/update-agent-flake` skill to automate this process.
+Alternatively, you can use the unified `.agents/skills/update-agent-flake` skill
+to automate this process.
 
 ## License
 
-Cortex Code is proprietary software provided by Snowflake subject to Snowflake's terms and conditions as detailed in the [Snowflake Cortex Code CLI Documentation](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli).
+Cortex Code is proprietary software provided by Snowflake subject to Snowflake's
+terms and conditions as detailed in the
+[Snowflake Cortex Code CLI Documentation](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli).
 
 This Nix derivation is marked with `meta.license = licenses.unfree;`.
-

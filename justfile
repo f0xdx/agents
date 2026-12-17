@@ -88,13 +88,13 @@ ci-dry-run:
 # Formatting
 # ---------------------------------------------------------------------------
 
-# Format all Nix (RFC 166), Bash (Google style), and justfile files
+# Format all Nix (RFC 166), Bash (Google style), Markdown (rumdl), and justfile files
 [group('format')]
-fmt: fmt-nix fmt-shell fmt-just
+fmt: fmt-nix fmt-shell fmt-md fmt-just
 
-# Verify formatting of all Nix, Bash, and justfile files without modifying them
+# Verify formatting of all Nix, Bash, Markdown, and justfile files without modifying them
 [group('format')]
-fmt-check: fmt-check-nix fmt-check-shell fmt-check-just
+fmt-check: fmt-check-nix fmt-check-shell fmt-check-md fmt-check-just
 
 # Format all Nix files with nixfmt (RFC 166)
 [group('format')]
@@ -116,6 +116,16 @@ fmt-shell:
 fmt-check-shell:
     shfmt -d scripts
 
+# Format all Markdown files with rumdl (80-char word-wrap and asterisk lists via .rumdl.toml)
+[group('format')]
+fmt-md:
+    rumdl fmt .
+
+# Verify all Markdown files conform to .rumdl.toml formatting
+[group('format')]
+fmt-check-md:
+    rumdl fmt --check .
+
 # Format the root justfile
 [group('format')]
 fmt-just:
@@ -130,9 +140,9 @@ fmt-check-just:
 # Linting & Static Analysis
 # ---------------------------------------------------------------------------
 
-# Run all linters across Nix and Bash files
+# Run all linters across Nix, Bash, and Markdown files
 [group('lint')]
-lint: lint-nix lint-shell
+lint: lint-nix lint-shell lint-md
 
 # Run all Nix static analyzers (statix, deadnix, nixf-diagnose)
 [group('lint')]
@@ -164,6 +174,11 @@ lint-nix-fix:
 lint-shell:
     for script in scripts/*.sh scripts/lib/*.sh; do bash -n "${script}"; done
     shellcheck scripts/*.sh scripts/lib/*.sh
+
+# Lint all Markdown files with rumdl (using .rumdl.toml)
+[group('lint')]
+lint-md:
+    rumdl check --deny-config-warnings .
 
 # ---------------------------------------------------------------------------
 # Checks & Builds

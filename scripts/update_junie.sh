@@ -8,7 +8,7 @@ set -euo pipefail
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 cd "$REPO_ROOT"
 
-FLAKE_DIR="pkgs/junie"
+FLAKE_DIR="pkgs/agents/junie"
 METADATA_FILE="$FLAKE_DIR/metadata.json"
 
 UPDATE_INFO_URL="https://raw.githubusercontent.com/jetbrains-junie/junie/main/update-info.jsonl"

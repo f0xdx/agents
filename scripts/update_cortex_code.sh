@@ -8,7 +8,7 @@ set -euo pipefail
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 cd "$REPO_ROOT"
 
-FLAKE_DIR="pkgs/cortex-code"
+FLAKE_DIR="pkgs/agents/cortex-code"
 METADATA_FILE="$FLAKE_DIR/metadata.json"
 
 S3_BUCKET="sfc-repo.snowflakecomputing.com"

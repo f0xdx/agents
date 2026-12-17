@@ -12,7 +12,7 @@ In your `flake.nix`:
 {
   inputs = {
     # OPTION A: Reference the Cortex Code flake directly
-    cortex-code.url = "github:<your-username>/agents?dir=pkgs/cortex-code";
+    cortex-code.url = "github:<your-username>/agents?dir=pkgs/agents/cortex-code";
     
     # OPTION B: Reference the root repository aggregate
     agents.url = "github:<your-username>/agents";

@@ -1,9 +1,9 @@
 # AGENTS.md - Agent Flakes Collection
 
-This repository is a collection of Nix Flakes for various agent CLIs and
-associated ACP support. It follows a modular architecture that supports both
-standalone usage of individual tools and aggregate management through a root
-flake.
+This repository is a collection of Nix Flakes for various agent CLIs,
+associated ACP support, and cross-harness agent tools. It follows a modular
+architecture that supports both standalone usage of individual tools and
+aggregate management through a root flake.
 
 ## Setup & Build Commands
 
@@ -24,29 +24,29 @@ flake.
 
 ### Building
 
-* Build Agent: `nix build .#<agent-name>` from the root or `nix build
-  .#<agent-name> --flake pkgs/<agent-name>` from anywhere.
+* Build Package: `nix build .#<name>` from the root or `nix build
+  .#<name> --flake pkgs/<category>/<name>` from anywhere.
 * Pure Evaluation: Root builds should be pure. To support pure evaluation of
-  unfree packages (e.g., Junie, Cortex Code), we use `allowUnfreePredicate` in the
+  unfree packages (e.g., Junie, Cortex Code, Air CLI), we use `allowUnfreePredicate` in the
   flake outputs. This allows users to build and run these specific packages
   without requiring `--impure` or global `allowUnfree` settings.
 * Explicit Consent: By using these flakes, users acknowledge the unfree licenses
-  of the included agents. The `allowUnfreePredicate` is scoped specifically to
-  the agents managed by this repository; this MUST be communicated clearly both
-  in the `README.md` (tabular overview with link to original agent's license) and
-  in the agent specific `pkgs/<agent-name>/README.md` in the agent flake's sub-folder
+  of the included packages. The `allowUnfreePredicate` is scoped specifically to
+  the packages managed by this repository; this MUST be communicated clearly both
+  in the `README.md` (tabular overview with link to original license) and
+  in the package-specific `pkgs/<category>/<name>/README.md` in the sub-flake directory.
 
 ## Testing & Validation
 
 * Binary Check: After building, verify the binary runs:
-  `./result/bin/<agent-name> --help`.
+  `./result/bin/<binary-name> --help`.
 * Warning Hygiene: Always investigate and fix warnings during evaluation and
   building (e.g., deprecated `pkgs.system` vs `pkgs.stdenv.hostPlatform.system`,
   or deprecated CLI flags). Ensure local flake settings do not trigger
   unnecessary warnings.
 * Wrapper Verification: Ensure required environment variables (e.g., data
-  directories or runner paths) are correctly set by the wrapper.
-* Flake Check: Run `nix flake check` in the root and in `pkgs/<agent-name>/` to
+  directories or runner paths) are correctly set by wrappers.
+* Flake Check: Run `nix flake check` in the root and in `pkgs/<category>/<name>/` to
   ensure structural integrity.
 
 ## Code Style & Architecture Conventions
@@ -60,20 +60,20 @@ flake.
 ### Repository Structure
 
 * Root: Management aggregate and repository-wide tools.
-* `pkgs/<agent-name>/`: Self-contained directory for repository-managed agent flakes (e.g., `pkgs/junie/`, `pkgs/cortex-code/`).
-* `pkgs/<agent-name>-acp/`: Self-contained directory for standalone ACP companion bridge flakes (e.g., `pkgs/codex-acp/`).
-* `pkgs/<tool-name>/`: Self-contained directory for standalone agent utilities and gateways (e.g., `pkgs/air-gateway/`).
-* `scripts/`: Automation scripts for metadata updates.
+* `pkgs/agents/<agent-name>/`: Self-contained directory for repository-managed agent flakes (e.g., `pkgs/agents/junie/`, `pkgs/agents/cortex-code/`).
+* `pkgs/acp/<agent-name>-acp/`: Self-contained directory for standalone ACP companion bridge flakes (e.g., `pkgs/acp/codex-acp/`).
+* `pkgs/tools/<tool-name>/`: Self-contained directory for standalone cross-harness agent tools, gateways, and harness bridges (e.g., `pkgs/tools/air-cli/`).
+* `scripts/`: Automation scripts for metadata updates and CI triage.
 
 ### Architectural Principles & Models
 
 This repository follows four core architectural principles:
 * Upstream Respect & Minimal Duplication: We do not re-package agent CLIs that are already provided by upstream Home Manager. If an upstream agent also natively supports ACP (e.g., OpenCode via `opencode acp`, or Google Antigravity CLI via `agy acp`), no package or flake is maintained here.
-* Gap Fulfillment: We only introduce flakes where upstream Home Manager has a functional gap: packaging the agent CLI itself when absent upstream (Integrated Agent Flake), packaging the external ACP companion bridge when the upstream agent lacks native ACP support (Standalone ACP Bridge Flake), or packaging standalone agent utilities/gateways not available upstream (Standalone Agent Utility Flake).
+* Gap Fulfillment: We only introduce flakes where upstream Home Manager has a functional gap: packaging the agent CLI itself when absent upstream (Integrated Agent Flake), packaging the external ACP companion bridge when the upstream agent lacks native ACP support (Standalone ACP Bridge Flake), or packaging standalone cross-harness agent tools/bridges not available upstream (Standalone Agent Tool Flake).
 * Uniform ACP Client Contract: Regardless of whether ACP is implemented natively or through an external bridge, companion Home Manager modules expose a uniform read-only interface (`command`, `args`, `env`) so editor integrations (e.g., Zed, Emacs, Neovim) can consume any agent's ACP server seamlessly.
 * Pure Evaluation: Derivations must never perform network operations at build time. Prebuilt binaries and npm/PyPI distribution packages must be locked with fixed-output hashes in `metadata.json`.
 
-#### Pattern 1: Integrated Agent Flakes (`pkgs/<agent-name>/`)
+#### Pattern 1: Integrated Agent Flakes (`pkgs/agents/<agent-name>/`)
 
 Used for agents whose CLI is not packaged in the upstream Home Manager distribution (e.g., Junie, Cortex Code). The sub-flake encapsulates both the agent CLI and declarative ACP enablement:
 * `package.nix`: Core agent CLI derivation using `pkgs.stdenv.mkDerivation` (assume upstream binaries are statically linked or self-contained unless a specific agent requires dynamic linking).
@@ -87,7 +87,7 @@ Used for agents whose CLI is not packaged in the upstream Home Manager distribut
 * `outputs.nix`: Shared `utils.lib.eachSystem` logic (iterating over `builtins.attrNames metadata.systems`) exposing `packages.<agent>`, `packages.default`, `homeManagerModules.<agent>`, `homeManagerModules.default`, `overlays.<agent>`, and `overlays.default`.
 * `metadata.json`: Version, binary info (URLs/Hashes), and internal/external ACP configuration.
 
-#### Pattern 2: Standalone ACP Bridge Flakes (`pkgs/<agent-name>-acp/`)
+#### Pattern 2: Standalone ACP Bridge Flakes (`pkgs/acp/<agent-name>-acp/`)
 
 Used for agents that already have a dedicated CLI package and module in upstream Home Manager, but require a companion ACP bridge according to the ACP Registry (e.g., Codex):
 * Upstream Native ACP Exemption: If an agent already has an upstream Home Manager module and natively implements ACP (e.g., OpenCode via `opencode acp`, or Google Antigravity CLI via `agy acp`), no package or sub-flake is created in this repository.
@@ -99,12 +99,13 @@ Used for agents that already have a dedicated CLI package and module in upstream
 * `outputs.nix`: Shared `utils.lib.eachSystem` logic exposing `packages.<agent>-acp`, `packages.default`, `homeManagerModules.<agent>-acp`, `homeManagerModules.default`, `overlays.<agent>-acp`, and `overlays.default`.
 * `metadata.json`: ACP bridge version, registry ID, distribution type, download URLs/hashes, executable command, arguments, and environment variables.
 
-#### Pattern 3: Standalone Agent Utilities & Gateways (`pkgs/<tool-name>/`)
+#### Pattern 3: Standalone Agent Tools & Harness Bridges (`pkgs/tools/<tool-name>/`)
 
-Used for standalone agent infrastructure utilities, proxies, or gateways (e.g., JetBrains Air Gateway in `pkgs/air-gateway/`) that configure or route traffic for multiple agent harnesses rather than acting as an agent or ACP server themselves:
-* `package.nix`: Core utility derivation unpacking platform binaries and providing any appropriate CLI aliases.
-* `module.nix`: Home Manager module exposing `programs.<tool-name>` (`enable`, `package`, `settings`).
-  * Mutable Configuration Merging: When a utility stores runtime secrets or session state in the same configuration file as user settings (e.g., `central` writing `proxy_secret` and `ai_access` to `~/.jetbrains-central/config.json`), use a `home.activation` script with `jq` to merge `settings` in-place rather than replacing the file with a read-only `home.file` store symlink. Where applicable, pin self-update channels (e.g., `release_track = cfg.package.version`) by default so updates remain managed by Nix.
+Used for standalone cross-harness agent tools, proxies, or harness bridges (e.g., JetBrains Air CLI in `pkgs/tools/air-cli/`) that route, authenticate, or bridge multiple agent harnesses rather than acting as an agent or ACP server themselves:
+* `package.nix`: Core tool derivation unpacking platform binaries, installing shell completions where supported, and avoiding overlay collisions with upstream `nixpkgs` packages (e.g., attribute `air-cli` providing binary `air`, without exporting `pkgs.air`).
+* `module.nix`: Home Manager module exposing `programs.<tool-name>` (`enable`, `package`, `settings`, and where applicable `bridges.<agent>`):
+  * Mutable Configuration Merging: When a tool stores runtime secrets or session state in the same configuration file as user settings (e.g., `air` writing `proxy_secret` and `ai_access` to `~/.jetbrains-central/config.json`), use a `home.activation` script with `jq` to merge `settings` in-place rather than replacing the file with a read-only `home.file` store symlink. Where applicable, pin self-update channels (e.g., `release_track = cfg.package.version`) by default so updates remain managed by Nix.
+  * Declarative Harness Bridge Wrappers: When a tool bridges multiple coding agent harnesses (e.g., `programs.air-cli.bridges.<agent>` wrapping `air agents run <agent>`), provide collision-free prefixed wrapper commands by default (`air-<agent>`) with customizable `commandName`, optional `targetPackage` / `extraArgs`, and read-only `package` and `command` outputs so bridged invocations work cleanly alongside read-only Home Manager agent configurations.
 * `outputs.nix`: Shared `utils.lib.eachSystem` logic exposing `packages.<tool-name>`, `packages.default`, `homeManagerModules.<tool-name>`, `homeManagerModules.default`, `overlays.<tool-name>`, and `overlays.default`.
 * `metadata.json`: Tool version and platform binary URLs/hashes (no `acp` block).
 
@@ -151,10 +152,10 @@ Used for standalone agent infrastructure utilities, proxies, or gateways (e.g., 
   }
   ```
   For npm/PyPI bridges, specify `tarball` (or `wheel`) and `sha256` under `distribution` instead of platform-specific archives.
-* Pattern 3 Schema (Standalone Agent Utility / Gateway):
+* Pattern 3 Schema (Standalone Agent Tool / Harness Bridge):
   ```json
   {
-    "version": "1.14.0",
+    "version": "3.2.0",
     "systems": {
       "x86_64-linux": { "url": "...", "sha256": "..." },
       "aarch64-linux": { "url": "...", "sha256": "..." },
@@ -164,23 +165,23 @@ Used for standalone agent infrastructure utilities, proxies, or gateways (e.g., 
   ```
 * Code Reuse: Root `flake.nix` and sub-flakes both import and call shared `outputs.nix` files.
 
-## Adding a New Agent, ACP Bridge, or Utility
+## Adding a New Agent, ACP Bridge, or Tool
 
 To add agent tooling to this collection, follow this decision tree:
 
 ### 1. Upstream & Registry Check
 
-* Determine Tool Category: Check whether the tool is an agent CLI, an ACP bridge, or a standalone agent utility/gateway.
+* Determine Tool Category: Check whether the tool is an agent CLI, an ACP bridge, or a standalone cross-harness tool/bridge.
 * Check Upstream Home Manager: Determine whether the tool or agent CLI is already packaged and maintained in the upstream Home Manager distribution.
 * Check ACP Registry: For agents, inspect `https://github.com/agentclientprotocol/registry` (`registry.json`) to determine whether ACP is native or bridged.
   * If agent is in upstream Home Manager and supports ACP natively (e.g., OpenCode): Do not create a flake. Upstream Home Manager satisfies all requirements.
-  * If agent is in upstream Home Manager and requires an external bridge: Create a Standalone ACP Bridge Flake (`pkgs/<name>-acp/`) using Pattern 2.
-  * If agent is not in upstream Home Manager: Create an Integrated Agent Flake (`pkgs/<name>/`) using Pattern 1.
-  * If tool is a standalone agent gateway or harness utility not in upstream Home Manager (e.g., Air Gateway): Create a Standalone Agent Utility Flake (`pkgs/<name>/`) using Pattern 3.
+  * If agent is in upstream Home Manager and requires an external bridge: Create a Standalone ACP Bridge Flake (`pkgs/acp/<name>-acp/`) using Pattern 2.
+  * If agent is not in upstream Home Manager: Create an Integrated Agent Flake (`pkgs/agents/<name>/`) using Pattern 1.
+  * If tool is a standalone cross-harness agent bridge, gateway, or utility not in upstream Home Manager (e.g., Air CLI): Create a Standalone Agent Tool Flake (`pkgs/tools/<name>/`) using Pattern 3.
 
 ### 2. Implement Sub-Flake
 
-* Create Directory: `mkdir -p pkgs/<name>` (or `pkgs/<name>-acp`)
+* Create Directory: `mkdir -p pkgs/<category>/<name>` (`agents`, `acp`, or `tools`)
 * Initialize Metadata: Create `metadata.json` matching Pattern 1, Pattern 2, or Pattern 3 schema.
 * Implement Derivations: Create `package.nix` (and internal `acp.nix` if Pattern 1 with external ACP). Ensure derivations use `pkgs.stdenv.hostPlatform.system`.
 * Implement Module: Create `module.nix` providing either `programs.<name>` (Pattern 1 / Pattern 3) or `programs.<name>.acp` / `programs.<name>-acp` (Pattern 2).
@@ -191,7 +192,7 @@ To add agent tooling to this collection, follow this decision tree:
 
 * Root Flake Registration: Import `outputs.nix` in root `flake.nix`, register packages, Home Manager modules, overlays, and add any unfree package names to `allowUnfreePredicate`.
 * Create Update Script: Add `scripts/update_<name>.sh` (or `scripts/update_<name>_acp.sh`) using `jq` and fixed-output hashes.
-* Register Update App: Add an app in root `flake.nix` using `mkUpdateApp` and chain into `update-flakes`.
+* Register Update App & CI Entry: Add an app in root `flake.nix` using `mkUpdateApp`, chain into `update-flakes`, and register `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` in `FLAKES` inside `scripts/ci_update_and_triage.sh`.
 * Update Skill & Documentation: Update the reference table in `.agents/skills/update-agent-flake/SKILL.md` and the status table in `README.md`.
 
 ## Maintenance & Updates
@@ -208,7 +209,7 @@ To add agent tooling to this collection, follow this decision tree:
 * Examples:
   * `feat(junie): add aarch64-darwin support`
   * `chore(junie): update to version 888.195`
-  * `refactor: move metadata to json`
+  * `refactor(air-cli): migrate from air-gateway and categorize pkgs`
 
 ## Security Considerations
 

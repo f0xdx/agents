@@ -14,7 +14,7 @@ In your `flake.nix`:
 {
   inputs = {
     # OPTION A: Reference the Codex ACP flake directly
-    codex-acp.url = "github:<your-username>/agents?dir=pkgs/codex-acp";
+    codex-acp.url = "github:<your-username>/agents?dir=pkgs/acp/codex-acp";
 
     # OPTION B: Reference the root repository aggregate
     agents.url = "github:<your-username>/agents";

@@ -1,5 +1,5 @@
 {
-  description = "A standalone flake for JetBrains Air Gateway (Central CLI)";
+  description = "A standalone flake for JetBrains Air CLI";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

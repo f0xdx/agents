@@ -14,7 +14,7 @@ In your `flake.nix`:
     # ... your other inputs
 
     # OPTION A: Reference the Junie flake directly
-    junie.url = "github:<your-username>/agents?dir=pkgs/junie";
+    junie.url = "github:<your-username>/agents?dir=pkgs/agents/junie";
 
     # OPTION B: Reference the root repository aggregate
     agents.url = "github:<your-username>/agents";

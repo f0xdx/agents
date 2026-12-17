@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# This script updates the air-gateway flake version and metadata
-# Usage: scripts/update_air_gateway.sh
+# This script updates the air-cli flake version and metadata
+# Usage: scripts/update_air_cli.sh
 
 # Resolve the directory of the flake relative to the repo root
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 cd "$REPO_ROOT"
 
-FLAKE_DIR="pkgs/air-gateway"
+FLAKE_DIR="pkgs/tools/air-cli"
 METADATA_FILE="$FLAKE_DIR/metadata.json"
 
-S3_BASE="https://jetbrains-central-cli.s3.eu-west-1.amazonaws.com"
-VERSION_URL="$S3_BASE/central/stable/version.txt"
+DOWNLOAD_BASE="https://download.jetbrains.com/air-cli"
+VERSION_URL="$DOWNLOAD_BASE/stable/version.txt"
 
-echo "Fetching latest Air Gateway (Central CLI) version..."
+echo "Fetching latest JetBrains Air CLI version..."
 if ! VERSION=$(curl -fsSL "$VERSION_URL" | tr -d '[:space:]'); then
   echo "Error: Failed to fetch version from $VERSION_URL"
   exit 1
@@ -27,20 +27,27 @@ if [[ -z "$VERSION" ]]; then
 fi
 echo "Latest version detected: $VERSION"
 
-CHECKSUMS_URL="$S3_BASE/central/$VERSION/checksums.txt"
+CHECKSUMS_URL="$DOWNLOAD_BASE/$VERSION/checksums.txt"
 echo "Fetching checksums from $CHECKSUMS_URL..."
-if ! CHECKSUMS=$(curl -fsSL "$CHECKSUMS_URL"); then
-  echo "Error: Failed to fetch checksums from $CHECKSUMS_URL"
-  exit 1
-fi
+CHECKSUMS=$(curl -fsSL "$CHECKSUMS_URL" 2>/dev/null || true)
 
 get_platform_info() {
   local os=$1
   local arch=$2
-  local archive="central_${VERSION}_${os}_${arch}.tar.gz"
-  local url="$S3_BASE/central/$VERSION/$archive"
-  local sha256
-  sha256=$(printf '%s\n' "$CHECKSUMS" | sed -n "s/^\([0-9a-fA-F]\{64\}\)[[:space:]]\{1,\}${archive}$/\1/p" | head -n 1)
+  local archive="air-cli_${VERSION}_${os}_${arch}.tar.gz"
+  local url="$DOWNLOAD_BASE/$VERSION/$archive"
+  local sha256=""
+
+  if [[ -n "$CHECKSUMS" ]]; then
+    sha256=$(printf '%s\n' "$CHECKSUMS" | awk -v f="$archive" 'length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/ && ($2 == f || $2 == "*" f) { print $1; exit }')
+  fi
+
+  if [[ -z "$sha256" ]]; then
+    local per_file_checksum
+    if per_file_checksum=$(curl -fsSL "${url}.sha256" 2>/dev/null); then
+      sha256=$(printf '%s\n' "$per_file_checksum" | awk 'length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/ { print $1; exit }')
+    fi
+  fi
 
   if [[ -z "$sha256" ]]; then
     return 1
@@ -82,4 +89,4 @@ if [[ "${SKIP_ROOT_LOCK_UPDATE:-0}" != "1" ]]; then
   nix flake update
 fi
 
-echo "Air Gateway metadata and locks updated successfully."
+echo "Air CLI metadata and locks updated successfully."

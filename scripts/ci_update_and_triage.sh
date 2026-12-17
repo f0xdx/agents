@@ -46,10 +46,10 @@ WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 FLAKES=(
-  "junie:scripts/update_junie.sh"
-  "cortex-code:scripts/update_cortex_code.sh"
-  "air-gateway:scripts/update_air_gateway.sh"
-  "codex-acp:scripts/update_codex_acp.sh"
+  "junie:pkgs/agents/junie:scripts/update_junie.sh"
+  "cortex-code:pkgs/agents/cortex-code:scripts/update_cortex_code.sh"
+  "codex-acp:pkgs/acp/codex-acp:scripts/update_codex_acp.sh"
+  "air-cli:pkgs/tools/air-cli:scripts/update_air_cli.sh"
 )
 
 UPDATED_FLAKES=()
@@ -71,15 +71,16 @@ configure_git_identity() {
 
 update_single_flake() {
   local name="$1"
-  local script="$2"
+  local dir="$2"
+  local script="$3"
   local log_file="$WORK_DIR/${name}.log"
-  local meta_file="pkgs/${name}/metadata.json"
+  local meta_file="${dir}/metadata.json"
   local old_version new_version
   local failed_stage=""
 
   old_version=$(jq -r '.version // "unknown"' "$meta_file" 2>/dev/null || echo "unknown")
   echo "=================================================================="
-  echo "Processing flake: ${name} (current version: ${old_version})"
+  echo "Processing flake: ${name} (${dir}, current version: ${old_version})"
   echo "=================================================================="
 
   : > "$log_file"
@@ -90,8 +91,8 @@ update_single_flake() {
   fi
 
   if [[ -z "$failed_stage" ]]; then
-    echo "---> Step 2/3: Running nix flake check ./pkgs/${name}..." | tee -a "$log_file"
-    if ! nix flake check "./pkgs/${name}" >> "$log_file" 2>&1; then
+    echo "---> Step 2/3: Running nix flake check ./${dir}..." | tee -a "$log_file"
+    if ! nix flake check "./${dir}" >> "$log_file" 2>&1; then
       failed_stage="flake-check"
     fi
   fi
@@ -105,15 +106,15 @@ update_single_flake() {
 
   if [[ -n "$failed_stage" ]]; then
     echo "FAILURE: ${name} failed during stage '${failed_stage}'."
-    FAILED_FLAKES+=("${name}:${failed_stage}:${script}")
-    git checkout -- "pkgs/${name}" 2>/dev/null || true
-    git clean -fd "pkgs/${name}" 2>/dev/null || true
+    FAILED_FLAKES+=("${name}:${dir}:${failed_stage}:${script}")
+    git checkout -- "${dir}" 2>/dev/null || true
+    git clean -fd "${dir}" 2>/dev/null || true
     return 0
   fi
 
   new_version=$(jq -r '.version // "unknown"' "$meta_file" 2>/dev/null || echo "unknown")
 
-  if [[ -n "$(git status --porcelain "pkgs/${name}")" ]]; then
+  if [[ -n "$(git status --porcelain "${dir}")" ]]; then
     local commit_msg
     if [[ "$old_version" != "$new_version" ]]; then
       commit_msg="chore(${name}): update to version ${new_version}"
@@ -125,9 +126,9 @@ update_single_flake() {
 
     if [[ "$DRY_RUN" == "1" ]]; then
       echo "[DRY-RUN] Would commit: ${commit_msg}"
-      git checkout -- "pkgs/${name}" 2>/dev/null || true
+      git checkout -- "${dir}" 2>/dev/null || true
     else
-      git add "pkgs/${name}"
+      git add "${dir}"
       git commit -m "$commit_msg"
       COMMITS_CREATED=$((COMMITS_CREATED + 1))
       echo "Committed: ${commit_msg}"
@@ -163,19 +164,20 @@ update_root_lock() {
 
 analyze_failure_with_ai() {
   local name="$1"
-  local stage="$2"
-  local script="$3"
+  local dir="$2"
+  local stage="$3"
+  local script="$4"
   local log_file="$WORK_DIR/${name}.log"
   local out_json="$WORK_DIR/${name}_ai.json"
 
   local log_tail script_content pkg_content meta_content
   log_tail=$(tail -n 120 "$log_file" 2>/dev/null || true)
   script_content=$(cat "$script" 2>/dev/null || true)
-  pkg_content=$(cat "pkgs/${name}/package.nix" 2>/dev/null || true)
-  meta_content=$(cat "pkgs/${name}/metadata.json" 2>/dev/null || true)
+  pkg_content=$(cat "${dir}/package.nix" 2>/dev/null || true)
+  meta_content=$(cat "${dir}/metadata.json" 2>/dev/null || true)
 
   local fallback_remediation
-  fallback_remediation=$(printf '* Inspect the captured build/update log below for `%s`.\n* Run `nix run .#update-%s` and `nix build .#%s` locally inside `nix develop` to reproduce.\n* Verify upstream release endpoints in `%s` and archive layout in `pkgs/%s/package.nix`.' "$name" "$name" "$name" "$script" "$name")
+  fallback_remediation=$(printf '* Inspect the captured build/update log below for `%s`.\n* Run `nix run .#update-%s` and `nix build .#%s` locally inside `nix develop` to reproduce.\n* Verify upstream release endpoints in `%s` and archive layout in `%s/package.nix`.' "$name" "$name" "$name" "$script" "$dir")
 
   if [[ -z "$AI_API_URL" || -z "$AI_API_KEY" ]]; then
     echo "AI triage not configured (set AI_API_URL and AI_API_KEY to enable); using log-based report for ${name}."
@@ -194,7 +196,7 @@ analyze_failure_with_ai() {
 
   local system_prompt user_prompt payload response_file http_code parsed_json
   system_prompt=$(cat <<'EOF'
-You are an expert Nix Flake maintainer for an open-source collection of AI agent CLIs and ACP bridges.
+You are an expert Nix Flake maintainer for an open-source collection of AI agent CLIs, ACP adapters, and agent tools.
 Analyze the provided CI flake update/build failure and return a strict JSON object with the following schema:
 {
   "root_cause": "Clear explanation of what broke (e.g., upstream URL changed, JSON manifest schema changed, archive binary layout changed, or hash mismatch).",
@@ -203,7 +205,7 @@ Analyze the provided CI flake update/build failure and return a strict JSON obje
   "commit_message": "fix(<flake>): concise conventional commit message (if can_autofix is true, else empty string)",
   "files": [
     {
-      "path": "relative path (MUST be either scripts/update_<name>.sh or pkgs/<name>/package.nix)",
+      "path": "relative path (MUST be either the flake's update script under scripts/ or <flake-dir>/package.nix)",
       "content": "complete, full replacement content of the file"
     }
   ]
@@ -213,15 +215,16 @@ EOF
 
   user_prompt=$(cat <<EOF
 Flake Name: ${name}
+Flake Directory: ${dir}
 Failed Stage: ${stage}
 
 --- Current ${script} ---
 ${script_content}
 
---- Current pkgs/${name}/package.nix ---
+--- Current ${dir}/package.nix ---
 ${pkg_content}
 
---- Current pkgs/${name}/metadata.json ---
+--- Current ${dir}/metadata.json ---
 ${meta_content}
 
 --- Failure Log (last 120 lines) ---
@@ -280,8 +283,9 @@ EOF
 
 attempt_candidate_fix_pr() {
   local name="$1"
-  local script="$2"
-  local issue_num="$3"
+  local dir="$2"
+  local script="$3"
+  local issue_num="$4"
   local ai_json="$WORK_DIR/${name}_ai.json"
   local pr_url_file="$WORK_DIR/${name}_pr_url.txt"
 
@@ -314,7 +318,7 @@ attempt_candidate_fix_pr() {
     fcontent=$(printf '%s\n' "$file_entry" | jq -r '.content // empty')
 
     # Strictly restrict AI modifications to the target flake's script or package directory
-    if [[ "$fpath" == "$script" || "$fpath" == "pkgs/${name}/"* ]] && [[ -n "$fcontent" ]]; then
+    if [[ "$fpath" == "$script" || "$fpath" == "${dir}/"* ]] && [[ -n "$fcontent" ]]; then
       printf '%s\n' "$fcontent" > "$fpath"
       if [[ "$fpath" == scripts/*.sh ]]; then
         chmod +x "$fpath"
@@ -333,7 +337,7 @@ attempt_candidate_fix_pr() {
   local fix_verified="false"
   local verify_log="$WORK_DIR/${name}_fix_verify.log"
   if SKIP_ROOT_LOCK_UPDATE=1 bash "$script" > "$verify_log" 2>&1 \
-    && nix flake check "./pkgs/${name}" >> "$verify_log" 2>&1 \
+    && nix flake check "./${dir}" >> "$verify_log" 2>&1 \
     && nix build ".#${name}" --no-link --print-build-logs >> "$verify_log" 2>&1; then
     fix_verified="true"
   fi
@@ -343,7 +347,7 @@ attempt_candidate_fix_pr() {
     return 0
   fi
 
-  git add "$script" "pkgs/${name}"
+  git add "$script" "${dir}"
   git commit -m "$commit_msg"
   git push --force origin "HEAD:refs/heads/${fix_branch}"
 
@@ -428,8 +432,8 @@ manage_failure_issue() {
     echo ""
 
     for entry in "${FAILED_FLAKES[@]}"; do
-      local name stage script
-      IFS=":" read -r name stage script <<< "$entry"
+      local name dir stage script
+      IFS=":" read -r name dir stage script <<< "$entry"
       local ai_json="$WORK_DIR/${name}_ai.json"
       local log_file="$WORK_DIR/${name}.log"
       local log_tail
@@ -437,7 +441,7 @@ manage_failure_issue() {
 
       echo "---"
       echo ""
-      echo "### Flake: \`${name}\` (Failed Stage: \`${stage}\`)"
+      echo "### Flake: \`${name}\` (\`${dir}\`, Failed Stage: \`${stage}\`)"
       echo ""
       echo "#### Root-Cause Analysis"
       echo ""
@@ -497,9 +501,9 @@ manage_failure_issue() {
 
   # Attempt candidate fix Draft PRs if AI proposed patches
   for entry in "${FAILED_FLAKES[@]}"; do
-    local name stage script
-    IFS=":" read -r name stage script <<< "$entry"
-    attempt_candidate_fix_pr "$name" "$script" "$open_issue_num"
+    local name dir stage script
+    IFS=":" read -r name dir stage script <<< "$entry"
+    attempt_candidate_fix_pr "$name" "$dir" "$script" "$open_issue_num"
     if [[ -f "$WORK_DIR/${name}_pr_url.txt" ]]; then
       local pr_url
       pr_url=$(cat "$WORK_DIR/${name}_pr_url.txt")
@@ -532,9 +536,8 @@ close_resolved_issue_if_open() {
 configure_git_identity
 
 for item in "${FLAKES[@]}"; do
-  flake_name="${item%%:*}"
-  flake_script="${item#*:}"
-  update_single_flake "$flake_name" "$flake_script"
+  IFS=":" read -r flake_name flake_dir flake_script <<< "$item"
+  update_single_flake "$flake_name" "$flake_dir" "$flake_script"
 done
 
 update_root_lock
@@ -553,8 +556,8 @@ if [[ ${#FAILED_FLAKES[@]} -gt 0 ]]; then
   echo "Detected ${#FAILED_FLAKES[@]} flake failure(s). Running AI triage..."
   echo "=================================================================="
   for entry in "${FAILED_FLAKES[@]}"; do
-    IFS=":" read -r name stage script <<< "$entry"
-    analyze_failure_with_ai "$name" "$stage" "$script"
+    IFS=":" read -r name dir stage script <<< "$entry"
+    analyze_failure_with_ai "$name" "$dir" "$stage" "$script"
   done
   manage_failure_issue
   exit 1

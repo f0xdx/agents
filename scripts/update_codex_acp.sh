@@ -7,7 +7,7 @@ set -euo pipefail
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 cd "$REPO_ROOT"
 
-FLAKE_DIR="pkgs/codex-acp"
+FLAKE_DIR="pkgs/acp/codex-acp"
 METADATA_FILE="$FLAKE_DIR/metadata.json"
 
 REGISTRY_URL="https://raw.githubusercontent.com/agentclientprotocol/registry/main/codex-acp/agent.json"

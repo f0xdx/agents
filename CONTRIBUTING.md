@@ -1,6 +1,6 @@
 # Contributing to Agent Flakes
 
-Thank you for your interest in contributing to this collection of Nix Flakes for AI coding agents, Agent Client Protocol (ACP) bridges, and agent gateways. This document outlines the architectural principles, maintenance workflows, and guidelines for adding or updating packages.
+Thank you for your interest in contributing to this collection of Nix Flakes for AI coding agents, Agent Client Protocol (ACP) bridges, and cross-harness agent tools. This document outlines the architectural principles, maintenance workflows, and guidelines for adding or updating packages.
 
 ## Architectural Principles
 
@@ -14,9 +14,9 @@ We do not re-package agent CLIs that are already maintained in upstream Home Man
 
 We only introduce flakes where upstream Home Manager has a functional gap:
 
-* Packaging the agent CLI itself when absent upstream (Pattern 1: Integrated Agent Flake)
-* Packaging the external ACP companion bridge when an upstream agent lacks native ACP support (Pattern 2: Standalone ACP Bridge Flake)
-* Packaging standalone agent utilities or gateways not available upstream (Pattern 3: Standalone Agent Utility Flake)
+* Packaging the agent CLI itself when absent upstream (Pattern 1: Integrated Agent Flake under `pkgs/agents/`)
+* Packaging the external ACP companion bridge when an upstream agent lacks native ACP support (Pattern 2: Standalone ACP Bridge Flake under `pkgs/acp/`)
+* Packaging standalone cross-harness agent tools, gateways, or bridges not available upstream (Pattern 3: Standalone Agent Tool Flake under `pkgs/tools/`)
 
 ### Uniform ACP Client Contract
 
@@ -54,21 +54,23 @@ nix build .#junie
 To build a sub-flake in isolation:
 
 ```bash
-nix build ./pkgs/junie
+nix build ./pkgs/agents/junie
+nix build ./pkgs/tools/air-cli
 ```
 
 To run structural and evaluation checks across the repository and a sub-flake:
 
 ```bash
 nix flake check
-nix flake check ./pkgs/junie
+nix flake check ./pkgs/agents/junie
+nix flake check ./pkgs/tools/air-cli
 ```
 
 ---
 
 ## Updating Packages
 
-Each package stores its version, platform download URLs, SHA-256 hashes, and ACP metadata in `pkgs/<name>/metadata.json`. Update scripts live in `scripts/` and are exposed as Nix flake apps.
+Each package stores its version, platform download URLs, SHA-256 hashes, and ACP metadata in `pkgs/<category>/<name>/metadata.json`. Update scripts live in `scripts/` and are exposed as Nix flake apps.
 
 ### Updating All Flakes
 
@@ -85,15 +87,15 @@ To update a specific package and refresh locks:
 ```bash
 nix run .#update-junie
 nix run .#update-cortex-code
-nix run .#update-air-gateway
 nix run .#update-codex-acp
+nix run .#update-air-cli
 ```
 
 ### Automated Daily CI and AI Triage
 
 A scheduled GitHub Actions workflow ([`.github/workflows/update-flakes.yml`](./.github/workflows/update-flakes.yml)) runs daily at `06:00 UTC` via `nix run .#ci-update-flakes`:
 
-* Updates each sub-flake in isolation and verifies it with `nix flake check ./pkgs/<name>` and `nix build .#<name>`
+* Updates each sub-flake in isolation and verifies it with `nix flake check ./<flake-dir>` and `nix build .#<name>`
 * Commits and pushes passing updates directly to `main`, reverting and isolating any failing flake so healthy packages are never blocked
 * Optionally invokes an OpenAI-compatible chat completions endpoint on failure (when `AI_API_URL` and `AI_API_KEY` are configured) to diagnose the root cause from build logs and repository files, falling back cleanly to log-based reports otherwise
 * Maintains at most one open tracking issue labeled `flake-update-failure` (auto-closing it once all flakes recover)
@@ -113,13 +115,13 @@ Before adding a new package, consult the [ACP Registry](https://github.com/agent
 
 | Scenario | Pattern | Directory |
 |---|---|---|
-| Agent CLI is not in upstream Home Manager | Pattern 1: Integrated Agent Flake | `pkgs/<agent-name>/` |
-| Agent CLI is in upstream Home Manager, but requires an external ACP bridge | Pattern 2: Standalone ACP Bridge Flake | `pkgs/<agent-name>-acp/` |
-| Tool is a standalone agent gateway or proxy utility | Pattern 3: Standalone Agent Utility Flake | `pkgs/<tool-name>/` |
+| Agent CLI is not in upstream Home Manager | Pattern 1: Integrated Agent Flake | `pkgs/agents/<agent-name>/` |
+| Agent CLI is in upstream Home Manager, but requires an external ACP bridge | Pattern 2: Standalone ACP Bridge Flake | `pkgs/acp/<agent-name>-acp/` |
+| Tool is a standalone cross-harness bridge, gateway, or utility | Pattern 3: Standalone Agent Tool Flake | `pkgs/tools/<tool-name>/` |
 
 ### Implementation Checklist
 
-1. Create the sub-flake directory under `pkgs/<name>/` with:
+1. Create the sub-flake directory under `pkgs/<category>/<name>/` with:
    * `metadata.json` containing locked versions, per-system URLs/hashes (`x86_64-linux`, `aarch64-linux`, `aarch64-darwin`), and ACP configuration (if applicable)
    * `package.nix` (and optional internal `acp.nix` for Pattern 1 agents with external ACP bridges) using `pkgs.stdenv.hostPlatform.system`
    * `module.nix` exposing the Home Manager module options
@@ -127,13 +129,13 @@ Before adding a new package, consult the [ACP Registry](https://github.com/agent
    * `flake.nix` importing `./outputs.nix`
    * `README.md` documenting standalone usage, Home Manager configuration, and upstream license terms
 2. Register the new sub-flake in the root [`flake.nix`](./flake.nix):
-   * Import `./pkgs/<name>/outputs.nix`
+   * Import `./pkgs/<category>/<name>/outputs.nix`
    * Expose its `packages`, `homeManagerModules`, and `overlays`
    * If the package is unfree, add its derivation name to `allowUnfreePredicate` and document the license in [`README.md`](./README.md)
 3. Add an update script in `scripts/update_<name>.sh`:
    * Guard the trailing root `nix flake update` with `if [[ "${SKIP_ROOT_LOCK_UPDATE:-0}" != "1" ]]; then nix flake update; fi`
-   * Register `update-<name>` in `flake.nix`, add it to `update-flakes`, and include it in `FLAKES` inside [`scripts/ci_update_and_triage.sh`](./scripts/ci_update_and_triage.sh)
-4. Verify with `nix flake check`, `nix flake check ./pkgs/<name>`, and `nix build .#<name>`.
+   * Register `update-<name>` in `flake.nix`, add it to `update-flakes`, and include a `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` entry in `FLAKES` inside [`scripts/ci_update_and_triage.sh`](./scripts/ci_update_and_triage.sh)
+4. Verify with `nix flake check`, `nix flake check ./pkgs/<category>/<name>`, and `nix build .#<name>`.
 
 ---
 

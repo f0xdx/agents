@@ -1,0 +1,22 @@
+# EditorConfig: https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Google Shell Style Guide configuration for shfmt (equivalent to `shfmt -i 2 -ci -bn`).
+# Keep `simplify = false` so `${var}` braces required by `.shellcheckrc` are preserved.
+[*.sh]
+language_dialect = bash
+indent_style = space
+indent_size = 2
+binary_next_line = true
+case_indent = true
+space_redirects = false
+block_next_line = false
+simplify = false

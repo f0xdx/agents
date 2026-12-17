@@ -73,7 +73,7 @@ parse_args() {
         DRY_RUN=1
         shift
         ;;
-      -h|--help)
+      -h | --help)
         usage
         exit 0
         ;;
@@ -192,23 +192,23 @@ update_single_flake() {
   echo "Processing flake: ${name} (${dir}, current version: ${old_version})"
   echo "=================================================================="
 
-  : > "${log_file}"
+  : >"${log_file}"
 
   echo "---> Step 1/3: Running ${script}..." | tee -a "${log_file}"
-  if ! SKIP_ROOT_LOCK_UPDATE=1 bash "${script}" >> "${log_file}" 2>&1; then
+  if ! SKIP_ROOT_LOCK_UPDATE=1 bash "${script}" >>"${log_file}" 2>&1; then
     failed_stage="metadata-update"
   fi
 
   if [[ -z "${failed_stage}" ]]; then
     echo "---> Step 2/3: Running nix flake check ./${dir}..." | tee -a "${log_file}"
-    if ! nix flake check "./${dir}" >> "${log_file}" 2>&1; then
+    if ! nix flake check "./${dir}" >>"${log_file}" 2>&1; then
       failed_stage="flake-check"
     fi
   fi
 
   if [[ -z "${failed_stage}" ]]; then
     echo "---> Step 3/3: Building .#${name}..." | tee -a "${log_file}"
-    if ! nix build ".#${name}" --no-link --print-build-logs >> "${log_file}" 2>&1; then
+    if ! nix build ".#${name}" --no-link --print-build-logs >>"${log_file}" 2>&1; then
       failed_stage="nix-build"
     fi
   fi
@@ -263,7 +263,7 @@ update_root_lock() {
   echo "Updating root flake.lock and running root nix flake check..."
   echo "=================================================================="
 
-  if nix flake update > "${log_file}" 2>&1 && nix flake check >> "${log_file}" 2>&1; then
+  if nix flake update >"${log_file}" 2>&1 && nix flake check >>"${log_file}" 2>&1; then
     lock_status="$(git status --porcelain flake.lock)"
     if [[ -n "${lock_status}" ]]; then
       if [[ "${DRY_RUN}" -eq 1 ]]; then
@@ -325,7 +325,7 @@ write_fallback_ai_report() {
       can_autofix: false,
       commit_message: "",
       files: []
-    }' > "${out_json}"
+    }' >"${out_json}"
 }
 
 #######################################
@@ -363,7 +363,7 @@ analyze_failure_with_ai() {
 * Run \`nix run .#update-${name}\` and \`nix build .#${name}\` locally inside \`nix develop\` to reproduce.
 * Verify upstream release endpoints in \`${script}\` and archive layout in \`${dir}/package.nix\`.
 EOF
-)"
+  )"
 
   if [[ -z "${AI_API_URL}" || -z "${AI_API_KEY}" ]]; then
     echo "AI triage not configured (set AI_API_URL and AI_API_KEY to enable); using log-based report for ${name}."
@@ -387,7 +387,7 @@ Analyze the provided CI flake update/build failure and return a strict JSON obje
   ]
 }
 EOF
-)"
+  )"
 
   user_prompt="$(cat <<EOF
 Flake Name: ${name}
@@ -406,7 +406,7 @@ ${meta_content}
 --- Failure Log (last 120 lines) ---
 ${log_tail}
 EOF
-)"
+  )"
 
   payload="$(jq -n \
     --arg model "${AI_MODEL}" \
@@ -438,7 +438,7 @@ EOF
       | fromjson
       | select(type == "object" and (.root_cause | type == "string") and (.root_cause | length > 0))
     ' "${response_file}" 2>/dev/null)"; then
-    jq '.' <<< "${parsed_json}" > "${out_json}"
+    jq '.' <<<"${parsed_json}" >"${out_json}"
     echo "AI triage analysis succeeded for ${name}."
   else
     body_preview="$(head -c 200 "${response_file}" 2>/dev/null | tr '\r\n' ' ' || true)"
@@ -466,12 +466,12 @@ apply_ai_file_patches() {
   entries_raw="$(jq -c '.files[]' "${ai_json}")"
   if [[ -n "${entries_raw}" ]]; then
     while IFS= read -r file_entry; do
-      fpath="$(jq -r '.path // empty' <<< "${file_entry}")"
-      fcontent="$(jq -r '.content // empty' <<< "${file_entry}")"
+      fpath="$(jq -r '.path // empty' <<<"${file_entry}")"
+      fcontent="$(jq -r '.content // empty' <<<"${file_entry}")"
 
       # Strictly restrict AI modifications to the target flake's script or directory.
       if [[ "${fpath}" == "${script}" || "${fpath}" == "${dir}/"* ]] && [[ -n "${fcontent}" ]]; then
-        printf '%s\n' "${fcontent}" > "${fpath}"
+        printf '%s\n' "${fcontent}" >"${fpath}"
         if [[ "${fpath}" == scripts/*.sh ]]; then
           chmod +x "${fpath}"
         fi
@@ -479,7 +479,7 @@ apply_ai_file_patches() {
       else
         echo "Skipping disallowed or empty AI file path: ${fpath}" >&2
       fi
-    done <<< "${entries_raw}"
+    done <<<"${entries_raw}"
   fi
 
   printf '%s\n' "${applied_count}"
@@ -536,9 +536,9 @@ attempt_candidate_fix_pr() {
 
   fix_verified="false"
   verify_log="${WORK_DIR}/${name}_fix_verify.log"
-  if SKIP_ROOT_LOCK_UPDATE=1 bash "${script}" > "${verify_log}" 2>&1 \
-    && nix flake check "./${dir}" >> "${verify_log}" 2>&1 \
-    && nix build ".#${name}" --no-link --print-build-logs >> "${verify_log}" 2>&1; then
+  if SKIP_ROOT_LOCK_UPDATE=1 bash "${script}" >"${verify_log}" 2>&1 \
+    && nix flake check "./${dir}" >>"${verify_log}" 2>&1 \
+    && nix build ".#${name}" --no-link --print-build-logs >>"${verify_log}" 2>&1; then
     fix_verified="true"
   fi
 
@@ -562,7 +562,7 @@ attempt_candidate_fix_pr() {
   root_cause="$(jq -r '.root_cause' "${ai_json}")"
   remediation="$(jq -r '.suggested_remediation' "${ai_json}")"
 
-  cat <<EOF > "${pr_body_file}"
+  cat <<EOF >"${pr_body_file}"
 ## Automated AI Candidate Fix for \`${name}\`
 
 cc @${AUTHOR_HANDLE}
@@ -589,7 +589,7 @@ EOF
     pr_url="$(gh pr create --draft --base "main" --head "${fix_branch}" --title "${commit_msg}" --body-file "${pr_body_file}")"
   fi
 
-  printf '%s\n' "${pr_url}" > "${pr_url_file}"
+  printf '%s\n' "${pr_url}" >"${pr_url_file}"
   git checkout "${base_branch}"
 }
 
@@ -645,7 +645,7 @@ build_failure_issue_body() {
     echo ""
 
     for entry in "${FAILED_FLAKES[@]}"; do
-      IFS=":" read -r name dir stage script <<< "${entry}"
+      IFS=":" read -r name dir stage script <<<"${entry}"
       ai_json="${WORK_DIR}/${name}_ai.json"
       log_file="${WORK_DIR}/${name}.log"
       log_tail="$(tail -n 80 "${log_file}" 2>/dev/null || true)"
@@ -671,7 +671,7 @@ build_failure_issue_body() {
       echo "</details>"
       echo ""
     done
-  } > "${issue_body_file}"
+  } >"${issue_body_file}"
 }
 
 #######################################
@@ -736,7 +736,7 @@ manage_failure_issue() {
   fi
 
   for entry in "${FAILED_FLAKES[@]}"; do
-    IFS=":" read -r name dir stage script <<< "${entry}"
+    IFS=":" read -r name dir stage script <<<"${entry}"
     attempt_candidate_fix_pr "${name}" "${dir}" "${script}" "${open_issue_num}"
     if [[ -f "${WORK_DIR}/${name}_pr_url.txt" ]]; then
       pr_url="$(<"${WORK_DIR}/${name}_pr_url.txt")"
@@ -791,7 +791,7 @@ main() {
   configure_git_identity
 
   for item in "${FLAKES[@]}"; do
-    IFS=":" read -r flake_name flake_dir flake_script <<< "${item}"
+    IFS=":" read -r flake_name flake_dir flake_script <<<"${item}"
     update_single_flake "${flake_name}" "${flake_dir}" "${flake_script}"
   done
 
@@ -803,7 +803,7 @@ main() {
     echo "Detected ${#FAILED_FLAKES[@]} flake failure(s). Running AI triage..."
     echo "=================================================================="
     for entry in "${FAILED_FLAKES[@]}"; do
-      IFS=":" read -r name dir stage script <<< "${entry}"
+      IFS=":" read -r name dir stage script <<<"${entry}"
       analyze_failure_with_ai "${name}" "${dir}" "${stage}" "${script}"
     done
     manage_failure_issue

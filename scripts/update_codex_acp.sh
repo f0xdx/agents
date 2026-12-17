@@ -56,14 +56,14 @@ main() {
     exit 1
   fi
 
-  version="$(jq -r '.version // empty' <<< "${manifest}")"
+  version="$(jq -r '.version // empty' <<<"${manifest}")"
   if [[ -z "${version}" ]]; then
     err "Could not extract version from ${REGISTRY_URL}"
     exit 1
   fi
   echo "Latest version detected: ${version}"
 
-  npm_package="$(jq -r '.distribution.npx.package // empty' <<< "${manifest}" \
+  npm_package="$(jq -r '.distribution.npx.package // empty' <<<"${manifest}" \
     | sed -E 's/@[0-9].*//')"
   if [[ -z "${npm_package}" ]]; then
     npm_package="${DEFAULT_NPM_PACKAGE}"
@@ -76,7 +76,7 @@ main() {
     exit 1
   fi
 
-  tarball_url="$(jq -r '.dist.tarball // empty' <<< "${npm_meta}")"
+  tarball_url="$(jq -r '.dist.tarball // empty' <<<"${npm_meta}")"
   if [[ -z "${tarball_url}" ]]; then
     err "Could not extract tarball URL from ${npm_meta_url}"
     exit 1
@@ -115,7 +115,7 @@ main() {
       env: {
         "CODEX_PATH": "codex"
       }
-    }' > "${METADATA_FILE}"
+    }' >"${METADATA_FILE}"
 
   echo "metadata.json updated successfully to version ${version}!"
   update_flake_locks "${FLAKE_DIR}"

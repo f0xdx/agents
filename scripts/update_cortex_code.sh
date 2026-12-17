@@ -57,9 +57,9 @@ get_package_info() {
   local name encoded_name url sha256
 
   name="$(jq -r --arg os "${os}" --arg arch "${arch}" \
-    '.packages[$os][$arch].name // empty' <<< "${manifest}" 2>/dev/null || true)"
+    '.packages[$os][$arch].name // empty' <<<"${manifest}" 2>/dev/null || true)"
   sha256="$(jq -r --arg os "${os}" --arg arch "${arch}" \
-    '.packages[$os][$arch].checksum // empty' <<< "${manifest}" 2>/dev/null || true)"
+    '.packages[$os][$arch].checksum // empty' <<<"${manifest}" 2>/dev/null || true)"
 
   if [[ -z "${name}" || "${name}" == "null" || -z "${sha256}" || "${sha256}" == "null" ]]; then
     err "Failed to extract metadata for platform ${os}/${arch}"
@@ -130,7 +130,7 @@ main() {
         args: ["acp", "serve"],
         env: {}
       }
-    }' > "${METADATA_FILE}"
+    }' >"${METADATA_FILE}"
 
   echo "metadata.json updated successfully to version ${version}!"
   update_flake_locks "${FLAKE_DIR}"

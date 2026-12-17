@@ -119,7 +119,7 @@ main() {
         args: ["--acp=true"],
         env: {}
       }
-    }' > "${METADATA_FILE}"
+    }' >"${METADATA_FILE}"
 
   echo "metadata.json updated successfully to version ${version}!"
   update_flake_locks "${FLAKE_DIR}"

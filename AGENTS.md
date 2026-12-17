@@ -11,8 +11,8 @@ aggregate management through a root flake.
 
 * Development Shell: Use `nix develop` in the root directory to get a shell with
   required maintenance commands (`jq`, `curl`, `git`, `gh`, etc.) and
-  development-only tools (`scc`, `shellcheck`, `nixfmt`, `statix`, `deadnix`,
-  `nixf-diagnose`, `nixd`).
+  development-only tools (`scc`, `shellcheck`, `shfmt`, `nixfmt`, `statix`,
+  `deadnix`, `nixf-diagnose`, `nixd`).
 * Nix Version: Requires a host Nix installation with `flakes` and `nix-command`
   experimental features enabled. `nix` itself is intentionally inherited from
   the host environment rather than bundled in `devShells.default` or update
@@ -25,7 +25,7 @@ aggregate management through a root flake.
   * Add tools required at runtime by update or CI scripts to
     `updateRuntimeInputs` (shared by `mkUpdateApp` and `devShells.default`).
   * Add tools used only for local development, formatting, linting, or analysis
-    (such as `scc`, `shellcheck`, `nixfmt`, `statix`, `deadnix`,
+    (such as `scc`, `shellcheck`, `shfmt`, `nixfmt`, `statix`, `deadnix`,
     `nixf-diagnose`, and `nixd`) to `devTools` so they are bundled only in
     `devShells.default` and stay out of update/CI app closures.
 
@@ -57,13 +57,15 @@ aggregate management through a root flake.
   ensure structural integrity. In the root flake, `nix flake check` also runs
   pure verification checks for RFC 166 formatting (`nixfmt --check`),
   Nix anti-patterns (`statix check`), dead code (`deadnix`), semantic diagnostics
-  (`nixf-diagnose`), and Bash linting (`shellcheck`).
-* Nix Formatting: Run `nix fmt` from the root (backed by `pkgs.nixfmt-tree`)
-  whenever adding or modifying `.nix` files.
-* Shell Linting: Whenever adding or modifying shell scripts, run
-  `shellcheck scripts/*.sh scripts/lib/*.sh` inside `nix develop` (or
-  `nix flake check`) so changes are validated against the repository's
-  `.shellcheckrc`.
+  (`nixf-diagnose`), shell formatting (`shfmt -d scripts`), and Bash linting
+  (`shellcheck`).
+* Formatting: Run `nix fmt` from the root (backed by `treefmt` running
+  `nixfmt` for `.nix` files and `shfmt` for `.sh` files using root
+  `.editorconfig`) whenever adding or modifying `.nix` or `.sh` files.
+* Shell Linting & Formatting: Whenever adding or modifying shell scripts, run
+  `nix fmt` (or `shfmt -w scripts`) and `shellcheck scripts/*.sh scripts/lib/*.sh`
+  inside `nix develop` (or `nix flake check`) so changes are validated against
+  the repository's `.editorconfig` and `.shellcheckrc`.
 
 ## Code Style & Architecture Conventions
 
@@ -83,8 +85,9 @@ without a documented rationale.
 
 #### Formatting & Tooling
 
-* Official Formatter: Format all Nix code with `nix fmt` (exposing
-  `pkgs.nixfmt-tree` via `formatter.<system>`), adhering strictly to RFC 166.
+* Official Formatter: Format all Nix code with `nix fmt` (exposing `nixfmt`
+  and `shfmt` via `treefmt` in `formatter.<system>`), adhering strictly to
+  RFC 166.
 * Editor LSP: `nixd` is provided in `devTools` for flake- and module-aware
   completions and diagnostics aligned with `nixf-diagnose`.
 * Static Analysis: Keep all `.nix` files clean under `statix check .`,
@@ -126,8 +129,11 @@ without a documented rationale.
 ### Shell Scripts (Google Shell Style Guide)
 
 All shell scripts in this repository MUST adhere to the
-[Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html)
-and pass `shellcheck` using the root `.shellcheckrc` inside `nix develop`.
+[Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html),
+be formatted with `shfmt` using the root `.editorconfig` (Google style:
+`indent_size = 2`, `binary_next_line = true`, `case_indent = true`,
+`simplify = false` so `${var}` braces are preserved), and pass `shellcheck`
+using the root `.shellcheckrc` inside `nix develop` (and `nix flake check`).
 Avoid adding global `disable=` entries to `.shellcheckrc`; when an individual
 line requires a justified exception, use a narrowly scoped inline
 `# shellcheck disable=SCxxxx` directive with a brief comment explaining why.

@@ -52,12 +52,26 @@
         devTools = [
           pkgs.scc
           pkgs.shellcheck
+          pkgs.shfmt
           pkgs.nixfmt
           pkgs.statix
           pkgs.deadnix
           pkgs.nixf-diagnose
           pkgs.nixd
         ];
+
+        treefmtConfig = pkgs.writeText "treefmt.toml" ''
+          on-unmatched = "info"
+
+          [formatter.nixfmt]
+          command = "${pkgs.lib.getExe pkgs.nixfmt}"
+          includes = ["*.nix"]
+
+          [formatter.shfmt]
+          command = "${pkgs.lib.getExe pkgs.shfmt}"
+          options = ["-w"]
+          includes = ["*.sh"]
+        '';
 
         mkUpdateApp = name: description: scriptBody: {
           type = "app";
@@ -91,8 +105,18 @@
           default = junieOutputs.packages.${system}.junie;
         };
 
-        # Official RFC 166 formatter (tree-wide via nixfmt-tree)
-        formatter = pkgs.nixfmt-tree;
+        # Unified formatter (`nix fmt`): RFC 166 for Nix (nixfmt) and Google style for Bash (shfmt)
+        formatter = pkgs.writeShellApplication {
+          name = "treefmt";
+          runtimeInputs = [
+            pkgs.treefmt
+            pkgs.nixfmt
+            pkgs.shfmt
+          ];
+          text = ''
+            exec treefmt --config-file ${treefmtConfig} "$@"
+          '';
+        };
 
         # Pure formatting and static-analysis checks run by `nix flake check`
         checks = {
@@ -121,6 +145,12 @@
                 touch "$out"
               '';
 
+          shell-format = pkgs.runCommandLocal "check-shell-format" { nativeBuildInputs = [ pkgs.shfmt ]; } ''
+            cd ${self}
+            shfmt -d scripts
+            touch "$out"
+          '';
+
           shellcheck = pkgs.runCommandLocal "check-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
             cd ${self}
             shellcheck scripts/*.sh scripts/lib/*.sh
@@ -136,7 +166,7 @@
           shellHook = ''
             echo "Nix Flakes Management Shell"
             echo "Available commands: nix run .#update-flakes, nix run .#ci-update-flakes, nix run .#update-junie, nix run .#update-cortex-code, nix run .#update-codex-acp, nix run .#update-air-cli"
-            echo "Dev tools: scc, shellcheck, nixfmt, statix, deadnix, nixf-diagnose, nixd (run 'nix fmt' / 'nix flake check')"
+            echo "Dev tools: scc, shellcheck, shfmt, nixfmt, statix, deadnix, nixf-diagnose, nixd (run 'nix fmt' / 'nix flake check')"
           '';
         };
 

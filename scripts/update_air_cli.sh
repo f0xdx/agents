@@ -49,13 +49,13 @@ get_platform_info() {
   if [[ -n "${checksums}" ]]; then
     sha256="$(awk -v f="${archive}" \
       'length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/ && ($2 == f || $2 == "*" f) { print $1; exit }' \
-      <<< "${checksums}")"
+      <<<"${checksums}")"
   fi
 
   if [[ -z "${sha256}" ]]; then
     if per_file_checksum="$(curl -fsSL "${url}.sha256" 2>/dev/null)"; then
       sha256="$(awk 'length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/ { print $1; exit }' \
-        <<< "${per_file_checksum}")"
+        <<<"${per_file_checksum}")"
     fi
   fi
 
@@ -115,7 +115,7 @@ main() {
         "aarch64-linux": $linux_arm64,
         "aarch64-darwin": $darwin_arm64
       }
-    }' > "${METADATA_FILE}"
+    }' >"${METADATA_FILE}"
 
   echo "metadata.json updated successfully to version ${version}!"
   update_flake_locks "${FLAKE_DIR}"

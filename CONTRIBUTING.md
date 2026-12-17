@@ -86,7 +86,6 @@ To update a specific package and refresh locks:
 nix run .#update-junie
 nix run .#update-cortex-code
 nix run .#update-air-gateway
-nix run .#update-antigravity-acp
 nix run .#update-codex-acp
 ```
 

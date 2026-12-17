@@ -48,7 +48,6 @@ FLAKES=(
   "junie:scripts/update_junie.sh"
   "cortex-code:scripts/update_cortex_code.sh"
   "air-gateway:scripts/update_air_gateway.sh"
-  "antigravity-acp:scripts/update_antigravity_acp.sh"
   "codex-acp:scripts/update_codex_acp.sh"
 )
 

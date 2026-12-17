@@ -16,14 +16,13 @@
       junieOutputs = import ./pkgs/junie/outputs.nix inputs;
       cortexCodeOutputs = import ./pkgs/cortex-code/outputs.nix inputs;
       airGatewayOutputs = import ./pkgs/air-gateway/outputs.nix inputs;
-      antigravityAcpOutputs = import ./pkgs/antigravity-acp/outputs.nix inputs;
       codexAcpOutputs = import ./pkgs/codex-acp/outputs.nix inputs;
     in
     utils.lib.eachSystem supportedSystems (system:
       let
         pkgs = import nixpkgs {
           inherit system;
-          config.allowUnfreePredicate = pkg: builtins.elem (nixpkgs.lib.getName pkg) [ "junie" "cortex-code" "air-gateway" "antigravity-acp" ];
+          config.allowUnfreePredicate = pkg: builtins.elem (nixpkgs.lib.getName pkg) [ "junie" "cortex-code" "air-gateway" ];
         };
 
         updateRuntimeInputs = with pkgs; [
@@ -62,7 +61,6 @@
           junie = junieOutputs.packages.${system}.junie;
           cortex-code = cortexCodeOutputs.packages.${system}.cortex-code;
           air-gateway = airGatewayOutputs.packages.${system}.air-gateway;
-          antigravity-acp = antigravityAcpOutputs.packages.${system}.antigravity-acp;
           codex-acp = codexAcpOutputs.packages.${system}.codex-acp;
           default = junieOutputs.packages.${system}.junie;
         };
@@ -74,7 +72,7 @@
 
           shellHook = ''
             echo "Nix Flakes Management Shell"
-            echo "Available commands: nix run .#update-flakes, nix run .#ci-update-flakes, nix run .#update-junie, nix run .#update-cortex-code, nix run .#update-air-gateway, nix run .#update-antigravity-acp, nix run .#update-codex-acp"
+            echo "Available commands: nix run .#update-flakes, nix run .#ci-update-flakes, nix run .#update-junie, nix run .#update-cortex-code, nix run .#update-air-gateway, nix run .#update-codex-acp"
           '';
         };
 
@@ -85,7 +83,6 @@
             SKIP_ROOT_LOCK_UPDATE=1 bash scripts/update_junie.sh
             SKIP_ROOT_LOCK_UPDATE=1 bash scripts/update_cortex_code.sh
             SKIP_ROOT_LOCK_UPDATE=1 bash scripts/update_air_gateway.sh
-            SKIP_ROOT_LOCK_UPDATE=1 bash scripts/update_antigravity_acp.sh
             SKIP_ROOT_LOCK_UPDATE=1 bash scripts/update_codex_acp.sh
             echo "Updating root flake lock..."
             nix flake update
@@ -108,10 +105,6 @@
             exec bash scripts/update_air_gateway.sh
           '';
 
-          update-antigravity-acp = mkUpdateApp "update-antigravity-acp" "Update the Google Antigravity ACP flake metadata and locks" ''
-            exec bash scripts/update_antigravity_acp.sh
-          '';
-
           update-codex-acp = mkUpdateApp "update-codex-acp" "Update the OpenAI Codex ACP flake metadata and locks" ''
             exec bash scripts/update_codex_acp.sh
           '';
@@ -123,7 +116,6 @@
         junie = junieOutputs.homeManagerModules.junie;
         cortex-code = cortexCodeOutputs.homeManagerModules.cortex-code;
         air-gateway = airGatewayOutputs.homeManagerModules.air-gateway;
-        antigravity-acp = antigravityAcpOutputs.homeManagerModules.antigravity-acp;
         codex-acp = codexAcpOutputs.homeManagerModules.codex-acp;
       };
 
@@ -132,13 +124,11 @@
         junie = junieOutputs.overlays.junie;
         cortex-code = cortexCodeOutputs.overlays.cortex-code;
         air-gateway = airGatewayOutputs.overlays.air-gateway;
-        antigravity-acp = antigravityAcpOutputs.overlays.antigravity-acp;
         codex-acp = codexAcpOutputs.overlays.codex-acp;
         default = final: prev:
           (junie final prev)
           // (cortex-code final prev)
           // (air-gateway final prev)
-          // (antigravity-acp final prev)
           // (codex-acp final prev);
       };
     };

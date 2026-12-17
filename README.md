@@ -37,7 +37,6 @@ Companion bridges from the [ACP Registry](https://github.com/agentclientprotocol
 
 | Package | Attribute | Description | Upstream Distribution | License | Sub-Flake |
 |---|---|---|---|---|---|
-| Antigravity ACP | `antigravity-acp` | Google Antigravity ACP server | Prebuilt binary (`agy_acp_server.par`) | Proprietary ([Terms](https://antigravity.google/terms)) | [`pkgs/antigravity-acp`](./pkgs/antigravity-acp) |
 | Codex ACP | `codex-acp` | OpenAI Codex ACP adapter | npm (`@agentclientprotocol/codex-acp`) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | [`pkgs/codex-acp`](./pkgs/codex-acp) |
 
 ### Agent Gateways & Utilities
@@ -56,7 +55,6 @@ Run any tool directly without installing it permanently:
 nix run github:f0xdx/agents#junie -- --help
 nix run github:f0xdx/agents#cortex-code -- --help
 nix run github:f0xdx/agents#air-gateway -- --help
-nix run github:f0xdx/agents#antigravity-acp -- --help
 nix run github:f0xdx/agents#codex-acp -- --help
 ```
 
@@ -78,7 +76,6 @@ You can reference either the root repository flake (to access all packages, modu
 
     # Option B: Individual sub-flakes (only fetches metadata for that specific tool)
     junie.url = "github:f0xdx/agents?dir=pkgs/junie";
-    antigravity-acp.url = "github:f0xdx/agents?dir=pkgs/antigravity-acp";
     codex-acp.url = "github:f0xdx/agents?dir=pkgs/codex-acp";
     air-gateway.url = "github:f0xdx/agents?dir=pkgs/air-gateway";
   };
@@ -95,7 +92,6 @@ Import the desired module(s) from `agents.homeManagerModules` (or from the indiv
   imports = [
     inputs.agents.homeManagerModules.junie
     inputs.agents.homeManagerModules.cortex-code
-    inputs.agents.homeManagerModules.antigravity-acp
     inputs.agents.homeManagerModules.codex-acp
     inputs.agents.homeManagerModules.air-gateway
   ];
@@ -107,12 +103,7 @@ Import the desired module(s) from `agents.homeManagerModules` (or from the indiv
     settings = { };
   };
 
-  # Upstream Home Manager Agent CLIs paired with Standalone ACP Bridges
-  programs.antigravity-cli = {
-    enable = true;
-    acp.enable = true;
-  };
-
+  # Upstream Home Manager Agent CLI paired with a Standalone ACP Bridge
   programs.codex = {
     enable = true;
     acp.enable = true;
@@ -179,7 +170,6 @@ Apply `agents.overlays.default` (or a tool-specific overlay such as `agents.over
             junie         # provides `junie`
             cortex-code   # provides `cortex-code` and `coco`
             air-gateway   # provides `central` and `air-gateway`
-            antigravity-acp
             codex-acp
           ];
         };
@@ -196,9 +186,8 @@ Several upstream agent binaries and bridges packaged in this repository are dist
 * Junie is governed by the [JetBrains Junie License Terms](https://junie.jetbrains.com/)
 * Cortex Code is governed by the [Snowflake Cortex Code CLI Terms](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli)
 * Air Gateway (JetBrains Central CLI) is governed by the [JetBrains Central CLI EAP User Agreement](https://www.jetbrains.com/legal/docs/terms/jetbrains-central-cli-eap/)
-* Google Antigravity ACP is governed by the [Google Antigravity Terms of Service](https://antigravity.google/terms)
 
-To allow pure flake evaluation (`nix build`, `nix run`) without requiring global `--impure` flags or system-wide `allowUnfree = true`, this repository configures a scoped `allowUnfreePredicate` limited strictly to the unfree packages managed here (`junie`, `cortex-code`, `air-gateway`, and `antigravity-acp`). By using these flakes, you acknowledge and agree to the respective upstream license terms. Open-source packages in this collection (such as `codex-acp` under Apache-2.0) are governed by their respective permissive licenses.
+To allow pure flake evaluation (`nix build`, `nix run`) without requiring global `--impure` flags or system-wide `allowUnfree = true`, this repository configures a scoped `allowUnfreePredicate` limited strictly to the unfree packages managed here (`junie`, `cortex-code`, and `air-gateway`). By using these flakes, you acknowledge and agree to the respective upstream license terms. Open-source packages in this collection (such as `codex-acp` under Apache-2.0) are governed by their respective permissive licenses.
 
 ---
 

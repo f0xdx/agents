@@ -61,14 +61,14 @@ flake.
 
 * Root: Management aggregate and repository-wide tools.
 * `pkgs/<agent-name>/`: Self-contained directory for repository-managed agent flakes (e.g., `pkgs/junie/`, `pkgs/cortex-code/`).
-* `pkgs/<agent-name>-acp/`: Self-contained directory for standalone ACP companion bridge flakes (e.g., `pkgs/antigravity-acp/`, `pkgs/codex-acp/`).
+* `pkgs/<agent-name>-acp/`: Self-contained directory for standalone ACP companion bridge flakes (e.g., `pkgs/codex-acp/`).
 * `pkgs/<tool-name>/`: Self-contained directory for standalone agent utilities and gateways (e.g., `pkgs/air-gateway/`).
 * `scripts/`: Automation scripts for metadata updates.
 
 ### Architectural Principles & Models
 
 This repository follows four core architectural principles:
-* Upstream Respect & Minimal Duplication: We do not re-package agent CLIs that are already provided by upstream Home Manager. If an upstream agent also natively supports ACP (e.g., OpenCode via `opencode acp`), no package or flake is maintained here.
+* Upstream Respect & Minimal Duplication: We do not re-package agent CLIs that are already provided by upstream Home Manager. If an upstream agent also natively supports ACP (e.g., OpenCode via `opencode acp`, or Google Antigravity CLI via `agy acp`), no package or flake is maintained here.
 * Gap Fulfillment: We only introduce flakes where upstream Home Manager has a functional gap: packaging the agent CLI itself when absent upstream (Integrated Agent Flake), packaging the external ACP companion bridge when the upstream agent lacks native ACP support (Standalone ACP Bridge Flake), or packaging standalone agent utilities/gateways not available upstream (Standalone Agent Utility Flake).
 * Uniform ACP Client Contract: Regardless of whether ACP is implemented natively or through an external bridge, companion Home Manager modules expose a uniform read-only interface (`command`, `args`, `env`) so editor integrations (e.g., Zed, Emacs, Neovim) can consume any agent's ACP server seamlessly.
 * Pure Evaluation: Derivations must never perform network operations at build time. Prebuilt binaries and npm/PyPI distribution packages must be locked with fixed-output hashes in `metadata.json`.
@@ -89,8 +89,8 @@ Used for agents whose CLI is not packaged in the upstream Home Manager distribut
 
 #### Pattern 2: Standalone ACP Bridge Flakes (`pkgs/<agent-name>-acp/`)
 
-Used for agents that already have a dedicated CLI package and module in upstream Home Manager, but require a companion ACP bridge according to the ACP Registry (e.g., Antigravity, Codex):
-* Upstream Native ACP Exemption: If an agent already has an upstream Home Manager module and natively implements ACP (e.g., OpenCode via `opencode acp`), no package or sub-flake is created in this repository.
+Used for agents that already have a dedicated CLI package and module in upstream Home Manager, but require a companion ACP bridge according to the ACP Registry (e.g., Codex):
+* Upstream Native ACP Exemption: If an agent already has an upstream Home Manager module and natively implements ACP (e.g., OpenCode via `opencode acp`, or Google Antigravity CLI via `agy acp`), no package or sub-flake is created in this repository.
 * `package.nix`: Core ACP bridge derivation unpacking prebuilt binaries or building a wrapper from locked npm/PyPI tarballs.
 * `module.nix`: Home Manager companion module extending or complementing the agent's configuration:
   * `programs.<agent>.acp.enable` (and `programs.<agent>-acp.enable` alias): Adds the bridge package to `home.packages`.

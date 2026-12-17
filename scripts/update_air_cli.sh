@@ -1,92 +1,125 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# This script updates the air-cli flake version and metadata
-# Usage: scripts/update_air_cli.sh
+# Update the JetBrains Air CLI flake metadata and lockfiles from stable release
+# checksums.
+#
+# Usage:
+#   scripts/update_air_cli.sh
+#
+# Environment:
+#   SKIP_ROOT_LOCK_UPDATE - Set to "1" to skip updating the root flake.lock.
 
-# Resolve the directory of the flake relative to the repo root
-REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-cd "$REPO_ROOT"
+SCRIPT_DIR="$(dirname "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "${SCRIPT_DIR}" && pwd)"
+readonly SCRIPT_DIR
 
-FLAKE_DIR="pkgs/tools/air-cli"
-METADATA_FILE="$FLAKE_DIR/metadata.json"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
 
-DOWNLOAD_BASE="https://download.jetbrains.com/air-cli"
-VERSION_URL="$DOWNLOAD_BASE/stable/version.txt"
+readonly FLAKE_DIR="pkgs/tools/air-cli"
+readonly METADATA_FILE="${FLAKE_DIR}/metadata.json"
+readonly DOWNLOAD_BASE="https://download.jetbrains.com/air-cli"
+readonly VERSION_URL="${DOWNLOAD_BASE}/stable/version.txt"
 
-echo "Fetching latest JetBrains Air CLI version..."
-if ! VERSION=$(curl -fsSL "$VERSION_URL" | tr -d '[:space:]'); then
-  echo "Error: Failed to fetch version from $VERSION_URL"
-  exit 1
-fi
-
-VERSION="${VERSION#v}"
-if [[ -z "$VERSION" ]]; then
-  echo "Error: Empty version received from $VERSION_URL"
-  exit 1
-fi
-echo "Latest version detected: $VERSION"
-
-CHECKSUMS_URL="$DOWNLOAD_BASE/$VERSION/checksums.txt"
-echo "Fetching checksums from $CHECKSUMS_URL..."
-CHECKSUMS=$(curl -fsSL "$CHECKSUMS_URL" 2>/dev/null || true)
-
+#######################################
+# Resolve archive URL and SHA-256 JSON object for a target platform.
+# Globals:
+#   DOWNLOAD_BASE
+# Arguments:
+#   $1 - Target OS (linux, darwin).
+#   $2 - Target architecture (x86_64, arm64).
+#   $3 - Normalized release version.
+#   $4 - Contents of checksums.txt (may be empty).
+# Outputs:
+#   Writes JSON `{url, sha256}` to STDOUT.
+# Returns:
+#   0 on success, 1 if no valid SHA-256 checksum can be resolved.
+#######################################
 get_platform_info() {
-  local os=$1
-  local arch=$2
-  local archive="air-cli_${VERSION}_${os}_${arch}.tar.gz"
-  local url="$DOWNLOAD_BASE/$VERSION/$archive"
+  local os="$1"
+  local arch="$2"
+  local version="$3"
+  local checksums="$4"
+  local archive="air-cli_${version}_${os}_${arch}.tar.gz"
+  local url="${DOWNLOAD_BASE}/${version}/${archive}"
   local sha256=""
+  local per_file_checksum
 
-  if [[ -n "$CHECKSUMS" ]]; then
-    sha256=$(printf '%s\n' "$CHECKSUMS" | awk -v f="$archive" 'length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/ && ($2 == f || $2 == "*" f) { print $1; exit }')
+  if [[ -n "${checksums}" ]]; then
+    sha256="$(awk -v f="${archive}" \
+      'length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/ && ($2 == f || $2 == "*" f) { print $1; exit }' \
+      <<< "${checksums}")"
   fi
 
-  if [[ -z "$sha256" ]]; then
-    local per_file_checksum
-    if per_file_checksum=$(curl -fsSL "${url}.sha256" 2>/dev/null); then
-      sha256=$(printf '%s\n' "$per_file_checksum" | awk 'length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/ { print $1; exit }')
+  if [[ -z "${sha256}" ]]; then
+    if per_file_checksum="$(curl -fsSL "${url}.sha256" 2>/dev/null)"; then
+      sha256="$(awk 'length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/ { print $1; exit }' \
+        <<< "${per_file_checksum}")"
     fi
   fi
 
-  if [[ -z "$sha256" ]]; then
+  if [[ -z "${sha256}" ]]; then
+    err "Failed to resolve SHA-256 checksum for ${archive}"
     return 1
   fi
 
-  jq -n --arg url "$url" --arg sha256 "$sha256" '{url: $url, sha256: $sha256}'
+  jq -n --arg url "${url}" --arg sha256 "${sha256}" '{url: $url, sha256: $sha256}'
 }
 
-echo "Generating $METADATA_FILE..."
+#######################################
+# Fetch latest Air CLI metadata, write metadata.json, and refresh flake locks.
+#######################################
+main() {
+  local version checksums_url checksums
+  local linux_x86_64 linux_arm64 darwin_arm64
 
-LINUX_X86_64=$(get_platform_info "linux" "x86_64")
-LINUX_ARM64=$(get_platform_info "linux" "arm64")
-DARWIN_ARM64=$(get_platform_info "darwin" "arm64")
+  enter_repo_root
 
-if [[ -z "$LINUX_X86_64" || -z "$LINUX_ARM64" || -z "$DARWIN_ARM64" ]]; then
-  echo "Error: Failed to extract metadata for all platforms"
-  exit 1
-fi
+  echo "Fetching latest JetBrains Air CLI version..."
+  if ! version="$(curl -fsSL "${VERSION_URL}" | tr -d '[:space:]')"; then
+    err "Failed to fetch version from ${VERSION_URL}"
+    exit 1
+  fi
 
-jq -n \
-  --arg version "$VERSION" \
-  --argjson linux_x86_64 "$LINUX_X86_64" \
-  --argjson linux_arm64 "$LINUX_ARM64" \
-  --argjson darwin_arm64 "$DARWIN_ARM64" \
-  '{
-    version: $version,
-    systems: {
-      "x86_64-linux": $linux_x86_64,
-      "aarch64-linux": $linux_arm64,
-      "aarch64-darwin": $darwin_arm64
-    }
-  }' > "$METADATA_FILE"
+  version="${version#v}"
+  if [[ -z "${version}" ]]; then
+    err "Empty version received from ${VERSION_URL}"
+    exit 1
+  fi
+  echo "Latest version detected: ${version}"
 
-echo "metadata.json updated successfully to version $VERSION!"
+  checksums_url="${DOWNLOAD_BASE}/${version}/checksums.txt"
+  echo "Fetching checksums from ${checksums_url}..."
+  checksums="$(curl -fsSL "${checksums_url}" 2>/dev/null || true)"
 
-echo "Updating flake locks..."
-nix flake update --flake "./$FLAKE_DIR"
-if [[ "${SKIP_ROOT_LOCK_UPDATE:-0}" != "1" ]]; then
-  nix flake update
-fi
+  echo "Generating ${METADATA_FILE}..."
+  linux_x86_64="$(get_platform_info "linux" "x86_64" "${version}" "${checksums}")"
+  linux_arm64="$(get_platform_info "linux" "arm64" "${version}" "${checksums}")"
+  darwin_arm64="$(get_platform_info "darwin" "arm64" "${version}" "${checksums}")"
 
-echo "Air CLI metadata and locks updated successfully."
+  if [[ -z "${linux_x86_64}" || -z "${linux_arm64}" || -z "${darwin_arm64}" ]]; then
+    err "Failed to extract metadata for all platforms"
+    exit 1
+  fi
+
+  jq -n \
+    --arg version "${version}" \
+    --argjson linux_x86_64 "${linux_x86_64}" \
+    --argjson linux_arm64 "${linux_arm64}" \
+    --argjson darwin_arm64 "${darwin_arm64}" \
+    '{
+      version: $version,
+      systems: {
+        "x86_64-linux": $linux_x86_64,
+        "aarch64-linux": $linux_arm64,
+        "aarch64-darwin": $darwin_arm64
+      }
+    }' > "${METADATA_FILE}"
+
+  echo "metadata.json updated successfully to version ${version}!"
+  update_flake_locks "${FLAKE_DIR}"
+  echo "Air CLI metadata and locks updated successfully."
+}
+
+main "$@"

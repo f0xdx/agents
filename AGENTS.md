@@ -10,9 +10,15 @@ aggregate management through a root flake.
 ### Environment
 
 * Development Shell: Use `nix develop` in the root directory to get a shell with
-  required maintenance commands (`jq`, `curl`, `git`, `gh`, etc.) and
-  development-only tools (`scc`, `shellcheck`, `shfmt`, `nixfmt`, `statix`,
-  `deadnix`, `nixf-diagnose`, `nixd`).
+  required maintenance commands (`bash`, `just`, `jq`, `curl`, `git`, `gh`,
+  etc.) and development-only tools (`scc`, `shellcheck`, `shfmt`, `nixfmt`,
+  `statix`, `deadnix`, `nixf-diagnose`, `nixd`).
+* Task Runner (Single Source of Truth): `justfile` is the leading definition for
+  all project tasks, and Nix flake outputs follow it (`nix run .#update-*`,
+  `nix run .#ci-update-flakes`, `nix fmt`, and root `nix flake check` checks all
+  delegate to `just` recipes so local and CI workflows cannot diverge). Run
+  `just` (or `just --list`) inside `nix develop` to inspect all update, format,
+  lint, check, build, and repo-info targets.
 * Nix Version: Requires a host Nix installation with `flakes` and `nix-command`
   experimental features enabled. `nix` itself is intentionally inherited from
   the host environment rather than bundled in `devShells.default` or update
@@ -22,8 +28,9 @@ aggregate management through a root flake.
   the root `flake.nix` dev shell (`packages`), rather than global or system-wide
   versions (with `nix` itself intentionally inherited from the host). Keep
   runtime and development tooling cleanly separated in the root `flake.nix`:
-  * Add tools required at runtime by update or CI scripts to
-    `updateRuntimeInputs` (shared by `mkUpdateApp` and `devShells.default`).
+  * Add tools required at runtime by update/CI apps or their `just` recipes
+    (such as `bash`, `just`, `jq`, `curl`, `git`, `gh`) to `updateRuntimeInputs`
+    (shared by `mkUpdateApp` and `devShells.default`).
   * Add tools used only for local development, formatting, linting, or analysis
     (such as `scc`, `shellcheck`, `shfmt`, `nixfmt`, `statix`, `deadnix`,
     `nixf-diagnose`, and `nixd`) to `devTools` so they are bundled only in
@@ -53,19 +60,19 @@ aggregate management through a root flake.
   unnecessary warnings.
 * Wrapper Verification: Ensure required environment variables (e.g., data
   directories or runner paths) are correctly set by wrappers.
-* Flake Check: Run `nix flake check` in the root and in `pkgs/<category>/<name>/` to
-  ensure structural integrity. In the root flake, `nix flake check` also runs
-  pure verification checks for RFC 166 formatting (`nixfmt --check`),
-  Nix anti-patterns (`statix check`), dead code (`deadnix`), semantic diagnostics
-  (`nixf-diagnose`), shell formatting (`shfmt -d scripts`), and Bash linting
-  (`shellcheck`).
-* Formatting: Run `nix fmt` from the root (backed by `treefmt` running
-  `nixfmt` for `.nix` files and `shfmt` for `.sh` files using root
-  `.editorconfig`) whenever adding or modifying `.nix` or `.sh` files.
-* Shell Linting & Formatting: Whenever adding or modifying shell scripts, run
-  `nix fmt` (or `shfmt -w scripts`) and `shellcheck scripts/*.sh scripts/lib/*.sh`
-  inside `nix develop` (or `nix flake check`) so changes are validated against
-  the repository's `.editorconfig` and `.shellcheckrc`.
+* Flake Check: Run `just check` (or `nix flake check` in the root and in
+  `pkgs/<category>/<name>/`) to ensure structural integrity. In the root flake,
+  `nix flake check` delegates directly to `just` recipes for RFC 166 formatting
+  (`fmt-check-nix`), Nix anti-patterns (`lint-nix-statix`), dead code
+  (`lint-nix-deadnix`), semantic diagnostics (`lint-nix-diagnose`), shell
+  formatting (`fmt-check-shell`), Bash linting (`lint-shell`), and `justfile`
+  formatting (`fmt-check-just`).
+* Formatting: Run `just fmt` (or `nix fmt`, which delegates directly to
+  `just fmt` running `fmt-nix`, `fmt-shell` using `.editorconfig`, and
+  `fmt-just`) whenever adding or modifying `.nix`, `.sh`, or `justfile` files.
+* Linting: Run `just lint` inside `nix develop` to lint all Nix and Bash files
+  (`statix`, `deadnix`, `nixf-diagnose`, `bash -n`, and `shellcheck` against
+  `.shellcheckrc`), or `just verify` to run the full local quality gate.
 
 ## Code Style & Architecture Conventions
 
@@ -85,8 +92,8 @@ without a documented rationale.
 
 #### Formatting & Tooling
 
-* Official Formatter: Format all Nix code with `nix fmt` (exposing `nixfmt`
-  and `shfmt` via `treefmt` in `formatter.<system>`), adhering strictly to
+* Official Formatter: Format all Nix code with `just fmt` (or `nix fmt`, which
+  delegates to `just fmt` via `formatter.<system>`), adhering strictly to
   RFC 166.
 * Editor LSP: `nixd` is provided in `devTools` for flake- and module-aware
   completions and diagnostics aligned with `nixf-diagnose`.
@@ -329,14 +336,14 @@ To add agent tooling to this collection, follow this decision tree:
 
 * Root Flake Registration: Import `outputs.nix` in root `flake.nix`, register packages, Home Manager modules, overlays, and add any unfree package names to `allowUnfreePredicate`.
 * Create Update Script: Add `scripts/update_<name>.sh` (or `scripts/update_<name>_acp.sh`) using `jq` and fixed-output hashes.
-* Register Update App & CI Entry: Add an app in root `flake.nix` using `mkUpdateApp`, chain into `update-flakes`, and register `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` in `FLAKES` inside `scripts/ci_update_and_triage.sh`.
+* Register Justfile, Root Flake App & CI Entry: Wire the new sub-flake into `justfile` first (`flake_dirs`, `update`, `update-<name>`, and `build`), expose its delegating app in root `flake.nix` using `mkUpdateApp`, and register `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` in `FLAKES` inside `scripts/ci_update_and_triage.sh`.
 * Update Skill & Documentation: Update the reference table in `.agents/skills/update-agent-flake/SKILL.md` and the status table in `README.md`.
 
 ## Maintenance & Updates
 
 ### Automated Updates
 
-* Update App: Run `nix run .#update-<name>` (or `nix run .#update-<name>-acp`) to fetch the latest version info and update locks.
+* Update Task: Run `just update` (all flakes) or `just update <name>` / `nix run .#update-<name>` to fetch the latest version info and update locks.
 * Script Convention: Update scripts should be placed in `scripts/`, adhere to
   the Google Shell Style Guide (passing `shellcheck` with root `.shellcheckrc`),
   use `jq` for robust JSON handling, and update both sub-flake and root flake

@@ -20,3 +20,8 @@ case_indent = true
 space_redirects = false
 block_next_line = false
 simplify = false
+
+# Match `just --fmt` canonical 4-space recipe indentation
+[justfile]
+indent_style = space
+indent_size = 4

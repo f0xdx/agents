@@ -36,40 +36,34 @@ Derivations must never perform network operations at build time. All prebuilt bi
 
 ### Entering the Development Shell
 
-Always use the tools provided by the root development shell rather than relying on host-installed utilities (`nix` itself is intentionally inherited from the host so it stays compatible with your Nix distribution and `/etc/nix/nix.conf`). The dev shell includes the update/CI runtime helpers (`jq`, `curl`, `git`, `gh`, `gnused`, `gnugrep`, `gawk`, `findutils`) as well as development-only tools (`scc`, `shellcheck`, `shfmt`, `nixfmt`, `statix`, `deadnix`, `nixf-diagnose`, `nixd`) that are excluded from CI and update app closures:
+Always use the tools provided by the root development shell rather than relying on host-installed utilities (`nix` itself is intentionally inherited from the host so it stays compatible with your Nix distribution and `/etc/nix/nix.conf`). The dev shell includes the update/CI runtime helpers (`bash`, `just`, `jq`, `curl`, `git`, `gh`, `gnused`, `gnugrep`, `gawk`, `findutils`) as well as development-only tools (`scc`, `shellcheck`, `shfmt`, `nixfmt`, `statix`, `deadnix`, `nixf-diagnose`, `nixd`) that are excluded from CI and update app closures:
 
 ```bash
 nix develop
+just              # List all available project tasks
 ```
 
-### Building and Verifying Packages
+### Building, Formatting, Linting, and Verifying
 
-To build an individual package from the root flake:
+The root [`justfile`](./justfile) is the single source of truth for all project tasks — `nix fmt`, root `nix flake check` checks, and `nix run .#update-*` / `.#ci-update-flakes` all delegate to `just` recipes under the hood so local and CI behavior never diverge:
+
+```bash
+just fmt          # Format all Nix, Bash, and justfile files (also invoked by `nix fmt`)
+just lint         # Lint all Nix (statix, deadnix, nixf-diagnose) and Bash (shellcheck, bash -n) files
+just check        # Run `nix flake check` on root (all 7 just-backed checks) and every sub-flake
+just build        # Build all packages (or `just build junie` for one package)
+just verify       # Run the full local gate: fmt-check, lint, check, and build
+just versions     # Show locked versions across all sub-flakes
+just stats        # Show lines-of-code statistics via `scc`
+```
+
+You can also invoke Nix directly to build a package and run its binary or check a single sub-flake:
 
 ```bash
 nix build .#junie
 ./result/bin/junie --help
-```
-
-To build a sub-flake in isolation:
-
-```bash
-nix build ./pkgs/agents/junie
 nix build ./pkgs/tools/air-cli
-```
-
-To format all Nix files (RFC 166 via `nixfmt`) and Bash scripts (Google Shell Style Guide via `shfmt` + [`.editorconfig`](./.editorconfig)):
-
-```bash
-nix fmt
-```
-
-To run structural, formatting, Nix static-analysis (`nixfmt`, `statix`, `deadnix`, `nixf-diagnose`), shell formatting (`shfmt`), and `shellcheck` checks across the repository and a sub-flake:
-
-```bash
-nix flake check
 nix flake check ./pkgs/agents/junie
-nix flake check ./pkgs/tools/air-cli
 ```
 
 ---
@@ -83,6 +77,8 @@ Each package stores its version, platform download URLs, SHA-256 hashes, and ACP
 To update all sub-flakes and refresh the root `flake.lock` in one command:
 
 ```bash
+just update
+# or without entering `nix develop`:
 nix run .#update-flakes
 ```
 
@@ -91,10 +87,10 @@ nix run .#update-flakes
 To update a specific package and refresh locks:
 
 ```bash
-nix run .#update-junie
-nix run .#update-cortex-code
-nix run .#update-codex-acp
-nix run .#update-air-cli
+just update junie        # or: just update-junie / nix run .#update-junie
+just update cortex-code  # or: just update-cortex-code / nix run .#update-cortex-code
+just update codex-acp    # or: just update-codex-acp / nix run .#update-codex-acp
+just update air-cli      # or: just update-air-cli / nix run .#update-air-cli
 ```
 
 ### Automated Daily CI and AI Triage
@@ -110,6 +106,8 @@ A scheduled GitHub Actions workflow ([`.github/workflows/update-flakes.yml`](./.
 You can test the CI orchestration locally without pushing commits or opening GitHub issues/PRs using `--dry-run`:
 
 ```bash
+just ci-dry-run
+# or:
 nix run .#ci-update-flakes -- --dry-run
 ```
 
@@ -140,8 +138,8 @@ Before adding a new package, consult the [ACP Registry](https://github.com/agent
    * If the package is unfree, add its derivation name to `allowUnfreePredicate` and document the license in [`README.md`](./README.md)
 3. Add an update script in `scripts/update_<name>.sh`:
    * Guard the trailing root `nix flake update` with `if [[ "${SKIP_ROOT_LOCK_UPDATE:-0}" != "1" ]]; then nix flake update; fi`
-   * Register `update-<name>` in `flake.nix`, add it to `update-flakes`, and include a `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` entry in `FLAKES` inside [`scripts/ci_update_and_triage.sh`](./scripts/ci_update_and_triage.sh)
-4. Verify with `nix flake check`, `nix flake check ./pkgs/<category>/<name>`, and `nix build .#<name>`.
+   * Wire it into [`justfile`](./justfile) (`flake_dirs`, `update`, `update-<name>`, `build`), expose its delegating `update-<name>` app in `flake.nix`, and include a `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` entry in `FLAKES` inside [`scripts/ci_update_and_triage.sh`](./scripts/ci_update_and_triage.sh)
+4. Verify with `just verify` (or `nix fmt`, `nix flake check`, `nix flake check ./pkgs/<category>/<name>`, and `nix build .#<name>`).
 
 ---
 

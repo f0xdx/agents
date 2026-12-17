@@ -30,16 +30,16 @@ Run the update command from the repository root:
 
 * For a specific agent, ACP bridge, or tool:
   ```bash
-  nix run .#update-<name>
+  just update <name>        # or: nix run .#update-<name>
   # Alternatively: ./scripts/update_<name>.sh
   ```
 * For all flakes:
   ```bash
-  nix run .#update-flakes
+  just update               # or: nix run .#update-flakes
   ```
 * For isolated per-flake updates with build verification and CI failure triage:
   ```bash
-  nix run .#ci-update-flakes -- --dry-run
+  just ci-dry-run           # or: nix run .#ci-update-flakes -- --dry-run
   ```
 
 ### 4. Verify Metadata & Lockfiles
@@ -59,12 +59,14 @@ nix build .#<name>
 # Verify binary help output
 ./result/bin/<binary-name> --help
 
-# Format any modified Nix and Bash files (nixfmt + shfmt)
-nix fmt
+# Format any modified Nix, Bash, and justfile files (nixfmt + shfmt + just --fmt)
+just fmt          # or: nix fmt
 
-# Structural, formatting, Nix lint, shfmt, and shellcheck verification
-nix flake check
-nix flake check ./pkgs/<category>/<name>
+# Lint all Nix and Bash files
+just lint
+
+# Structural, formatting, Nix lint, shfmt, shellcheck, and justfile verification
+just check        # or: nix flake check && nix flake check ./pkgs/<category>/<name>
 ```
 
 ### 6. Commit Changes
@@ -103,12 +105,12 @@ When adding new agent tooling:
    * If the agent is in upstream Home Manager and requires an external bridge, add it as a Standalone ACP Bridge (`pkgs/acp/<name>-acp/`, Pattern 2).
    * If the agent is not in upstream Home Manager, add it as an Integrated Agent Flake (`pkgs/agents/<name>/`, Pattern 1).
    * If the tool is a standalone cross-harness bridge, gateway, or utility not in upstream Home Manager, add it as a Standalone Agent Tool Flake (`pkgs/tools/<name>/`, Pattern 3).
-3. Ensure the update script (`scripts/update_<name>.sh` or `scripts/update_<name>_acp.sh`) follows the Google Shell Style Guide rules below, passes `shellcheck` against the root `.shellcheckrc` inside `nix develop`, is registered in root `flake.nix` under `apps`, is included in `update-flakes`, and is listed as `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` in `FLAKES` inside `scripts/ci_update_and_triage.sh`.
+3. Ensure the update script (`scripts/update_<name>.sh` or `scripts/update_<name>_acp.sh`) follows the Google Shell Style Guide rules below, passes `shellcheck` against the root `.shellcheckrc` inside `nix develop`, is wired into root `justfile` (`flake_dirs`, `update`, `update-<name>`, `build`), has a delegating app in root `flake.nix` under `apps`, and is listed as `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` in `FLAKES` inside `scripts/ci_update_and_triage.sh`.
 4. Add an entry to the Agent Reference Table above.
 
 ## Nix Code Standards (RFC 166 & Nixpkgs Best Practices)
 
-When modifying any `.nix` file, format with `nix fmt` and verify with `nix flake check` (which runs `nixfmt --check`, `statix check` against root `statix.toml`, `deadnix --fail --warn-used-underscore`, `nixf-diagnose`, `shfmt -d scripts`, and `shellcheck`):
+When modifying any `.nix` file, format with `just fmt` (`nix fmt`) and verify with `just check` (`nix flake check`, which runs `nixfmt --check`, `statix check` against root `statix.toml`, `deadnix --fail --warn-used-underscore`, `nixf-diagnose`, `shfmt -d scripts`, `shellcheck`, and `justfile-format`):
 
 * Avoid `with` and `rec`; prefer explicit `pkgs.*` / `pkgs.lib.*`, `let ... in`, `inherit`, and `stdenv.mkDerivation (finalAttrs: { ... })` when self-referencing.
 * Prefix intentionally unused lambda arguments with `_` (e.g., `final: _prev:`), avoid redundant quotes around attribute path interpolations (`metadata.systems.${system}`), and always use `pkgs.stdenv.hostPlatform.system` and `pkgs.lib.getExe` where applicable.

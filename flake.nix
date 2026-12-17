@@ -38,6 +38,8 @@
         };
 
         updateRuntimeInputs = [
+          pkgs.bash
+          pkgs.just
           pkgs.jq
           pkgs.curl
           pkgs.git
@@ -60,20 +62,18 @@
           pkgs.nixd
         ];
 
-        treefmtConfig = pkgs.writeText "treefmt.toml" ''
-          on-unmatched = "info"
+        mkJustCheck =
+          name: recipe: nativeBuildInputs:
+          pkgs.runCommandLocal "check-${name}"
+            {
+              nativeBuildInputs = [ pkgs.just ] ++ nativeBuildInputs;
+            }
+            ''
+              just --justfile ${self}/justfile --working-directory ${self} ${recipe}
+              touch "$out"
+            '';
 
-          [formatter.nixfmt]
-          command = "${pkgs.lib.getExe pkgs.nixfmt}"
-          includes = ["*.nix"]
-
-          [formatter.shfmt]
-          command = "${pkgs.lib.getExe pkgs.shfmt}"
-          options = ["-w"]
-          includes = ["*.sh"]
-        '';
-
-        mkUpdateApp = name: description: scriptBody: {
+        mkUpdateApp = name: description: justRecipe: {
           type = "app";
           meta = {
             inherit description;
@@ -89,7 +89,7 @@
                 fi
                 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
                 cd "$REPO_ROOT"
-                ${scriptBody}
+                exec just ${justRecipe} "$@"
               '';
             }
           );
@@ -105,57 +105,30 @@
           default = junieOutputs.packages.${system}.junie;
         };
 
-        # Unified formatter (`nix fmt`): RFC 166 for Nix (nixfmt) and Google style for Bash (shfmt)
+        # Unified formatter (`nix fmt`) delegating to `just fmt` as single source of truth
         formatter = pkgs.writeShellApplication {
-          name = "treefmt";
+          name = "fmt";
           runtimeInputs = [
-            pkgs.treefmt
+            pkgs.bash
+            pkgs.just
             pkgs.nixfmt
             pkgs.shfmt
+            pkgs.findutils
           ];
           text = ''
-            exec treefmt --config-file ${treefmtConfig} "$@"
+            exec just fmt "$@"
           '';
         };
 
-        # Pure formatting and static-analysis checks run by `nix flake check`
+        # Pure formatting and static-analysis checks delegating to `just` recipes
         checks = {
-          nix-format = pkgs.runCommandLocal "check-nix-format" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
-            cd ${self}
-            find . -name '*.nix' -exec nixfmt --check {} +
-            touch "$out"
-          '';
-
-          nix-statix = pkgs.runCommandLocal "check-nix-statix" { nativeBuildInputs = [ pkgs.statix ]; } ''
-            cd ${self}
-            statix check .
-            touch "$out"
-          '';
-
-          nix-deadnix = pkgs.runCommandLocal "check-nix-deadnix" { nativeBuildInputs = [ pkgs.deadnix ]; } ''
-            deadnix --fail --warn-used-underscore ${self}
-            touch "$out"
-          '';
-
-          nix-diagnose =
-            pkgs.runCommandLocal "check-nix-diagnose" { nativeBuildInputs = [ pkgs.nixf-diagnose ]; }
-              ''
-                cd ${self}
-                find . -name '*.nix' -exec nixf-diagnose {} +
-                touch "$out"
-              '';
-
-          shell-format = pkgs.runCommandLocal "check-shell-format" { nativeBuildInputs = [ pkgs.shfmt ]; } ''
-            cd ${self}
-            shfmt -d scripts
-            touch "$out"
-          '';
-
-          shellcheck = pkgs.runCommandLocal "check-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-            cd ${self}
-            shellcheck scripts/*.sh scripts/lib/*.sh
-            touch "$out"
-          '';
+          nix-format = mkJustCheck "nix-format" "fmt-check-nix" [ pkgs.nixfmt ];
+          nix-statix = mkJustCheck "nix-statix" "lint-nix-statix" [ pkgs.statix ];
+          nix-deadnix = mkJustCheck "nix-deadnix" "lint-nix-deadnix" [ pkgs.deadnix ];
+          nix-diagnose = mkJustCheck "nix-diagnose" "lint-nix-diagnose" [ pkgs.nixf-diagnose ];
+          shell-format = mkJustCheck "shell-format" "fmt-check-shell" [ pkgs.shfmt ];
+          shellcheck = mkJustCheck "shellcheck" "lint-shell" [ pkgs.shellcheck ];
+          justfile-format = mkJustCheck "justfile-format" "fmt-check-just" [ ];
         };
 
         # Aggregated devShell with repository management and development tools
@@ -165,52 +138,30 @@
 
           shellHook = ''
             echo "Nix Flakes Management Shell"
-            echo "Available commands: nix run .#update-flakes, nix run .#ci-update-flakes, nix run .#update-junie, nix run .#update-cortex-code, nix run .#update-codex-acp, nix run .#update-air-cli"
-            echo "Dev tools: scc, shellcheck, shfmt, nixfmt, statix, deadnix, nixf-diagnose, nixd (run 'nix fmt' / 'nix flake check')"
+            echo "Task runner: run 'just' (or 'just --list') to see all update, format, lint, check, and build targets"
+            echo "Dev tools: just, scc, shellcheck, shfmt, nixfmt, statix, deadnix, nixf-diagnose, nixd"
           '';
         };
 
-        # Apps for management tasks
+        # Apps for management tasks (all delegating to `just` recipes)
         apps = {
-          update-flakes = mkUpdateApp "update-flakes" "Update all agent flakes and lockfiles" ''
-            echo "Updating all flakes..."
-            SKIP_ROOT_LOCK_UPDATE=1 bash scripts/update_junie.sh
-            SKIP_ROOT_LOCK_UPDATE=1 bash scripts/update_cortex_code.sh
-            SKIP_ROOT_LOCK_UPDATE=1 bash scripts/update_codex_acp.sh
-            SKIP_ROOT_LOCK_UPDATE=1 bash scripts/update_air_cli.sh
-            echo "Updating root flake lock..."
-            nix flake update
-            echo "All flakes updated."
-          '';
-
+          update-flakes = mkUpdateApp "update-flakes" "Update all agent flakes and lockfiles" "update";
           ci-update-flakes =
             mkUpdateApp "ci-update-flakes"
               "Run isolated per-flake updates, build verification, and AI failure triage"
-              ''
-                exec bash scripts/ci_update_and_triage.sh "$@"
-              '';
-
-          update-junie = mkUpdateApp "update-junie" "Update the Junie agent flake metadata and locks" ''
-            exec bash scripts/update_junie.sh
-          '';
-
+              "ci-update";
+          update-junie =
+            mkUpdateApp "update-junie" "Update the Junie agent flake metadata and locks"
+              "update-junie";
           update-cortex-code =
             mkUpdateApp "update-cortex-code" "Update the Cortex Code agent flake metadata and locks"
-              ''
-                exec bash scripts/update_cortex_code.sh
-              '';
-
+              "update-cortex-code";
           update-codex-acp =
             mkUpdateApp "update-codex-acp" "Update the OpenAI Codex ACP flake metadata and locks"
-              ''
-                exec bash scripts/update_codex_acp.sh
-              '';
-
+              "update-codex-acp";
           update-air-cli =
             mkUpdateApp "update-air-cli" "Update the JetBrains Air CLI flake metadata and locks"
-              ''
-                exec bash scripts/update_air_cli.sh
-              '';
+              "update-air-cli";
         };
       }
     )

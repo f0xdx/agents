@@ -198,15 +198,22 @@ To allow pure flake evaluation (`nix build`, `nix run`) without requiring global
 
 ## Maintenance & Contributing
 
-All flakes in this repository are automatically checked and updated daily via GitHub Actions. If you want to update packages locally:
+All flakes in this repository are automatically checked and updated daily via GitHub Actions. Inside `nix develop`, all project tasks are exposed via [`just`](./justfile):
 
 ```bash
-# Update all sub-flakes and root flake.lock
-nix run .#update-flakes
+# List all update, format, lint, check, and build targets
+just
 
-# Update an individual flake
-nix run .#update-junie
-nix run .#update-air-cli
+# Update all sub-flakes and root flake.lock (or a single flake)
+just update
+just update junie
+
+# Format, lint, and verify the repository
+just fmt
+just lint
+just verify
 ```
+
+You can also run update apps directly without entering the dev shell (`nix run .#update-flakes`, `nix run .#update-junie`, etc.).
 
 For full details on the repository architecture, adding new agents, ACP bridges, or tools, running the local development shell, and how automated daily updates and AI failure triage work, see [CONTRIBUTING.md](./CONTRIBUTING.md).

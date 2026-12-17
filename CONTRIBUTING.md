@@ -95,7 +95,7 @@ A scheduled GitHub Actions workflow ([`.github/workflows/update-flakes.yml`](./.
 
 * Updates each sub-flake in isolation and verifies it with `nix flake check ./pkgs/<name>` and `nix build .#<name>`
 * Commits and pushes passing updates directly to `main`, reverting and isolating any failing flake so healthy packages are never blocked
-* Invokes the GitHub Models API (`openai/gpt-4o`) on failure to diagnose the root cause from build logs and repository files
+* Optionally invokes an OpenAI-compatible chat completions endpoint on failure (when `AI_API_URL` and `AI_API_KEY` are configured) to diagnose the root cause from build logs and repository files, falling back cleanly to log-based reports otherwise
 * Maintains at most one open tracking issue labeled `flake-update-failure` (auto-closing it once all flakes recover)
 * Opens or updates a verified Draft Fix PR (`fix/flake-update-<name>`) when an automated fix passes `nix flake check` and `nix build`
 

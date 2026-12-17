@@ -37,9 +37,10 @@ done
 
 AUTHOR_HANDLE="${GITHUB_REPOSITORY_OWNER:-f0xdx}"
 ISSUE_LABEL="flake-update-failure"
-MODELS_API_URL="${GITHUB_MODELS_URL:-https://models.github.ai/inference/chat/completions}"
-AI_MODEL="${GITHUB_MODELS_MODEL:-openai/gpt-4o}"
-AI_TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+GITHUB_API_TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+AI_API_URL="${AI_API_URL:-}"
+AI_API_KEY="${AI_API_KEY:-}"
+AI_MODEL="${AI_MODEL:-gpt-4o}"
 
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -173,11 +174,14 @@ analyze_failure_with_ai() {
   pkg_content=$(cat "pkgs/${name}/package.nix" 2>/dev/null || true)
   meta_content=$(cat "pkgs/${name}/metadata.json" 2>/dev/null || true)
 
-  if [[ -z "$AI_TOKEN" ]]; then
-    echo "No GITHUB_TOKEN/GH_TOKEN detected; using structured diagnostic fallback for ${name}."
+  local fallback_remediation
+  fallback_remediation=$(printf '* Inspect the captured build/update log below for `%s`.\n* Run `nix run .#update-%s` and `nix build .#%s` locally inside `nix develop` to reproduce.\n* Verify upstream release endpoints in `%s` and archive layout in `pkgs/%s/package.nix`.' "$name" "$name" "$name" "$script" "$name")
+
+  if [[ -z "$AI_API_URL" || -z "$AI_API_KEY" ]]; then
+    echo "AI triage not configured (set AI_API_URL and AI_API_KEY to enable); using log-based report for ${name}."
     jq -n \
-      --arg root_cause "Automated update for \`${name}\` failed at stage \`${stage}\`. (AI analysis skipped: no GITHUB_TOKEN provided in environment)." \
-      --arg remediation "* Inspect the failure log below for \`${name}\`.\n* Verify upstream release endpoints in \`${script}\` and archive layout in \`pkgs/${name}/package.nix\`." \
+      --arg root_cause "Automated update for \`${name}\` failed during stage \`${stage}\`." \
+      --arg remediation "$fallback_remediation" \
       '{
         root_cause: $root_cause,
         suggested_remediation: $remediation,
@@ -188,7 +192,7 @@ analyze_failure_with_ai() {
     return 0
   fi
 
-  local system_prompt user_prompt payload response_file http_code
+  local system_prompt user_prompt payload response_file http_code parsed_json
   system_prompt=$(cat <<'EOF'
 You are an expert Nix Flake maintainer for an open-source collection of AI agent CLIs and ACP bridges.
 Analyze the provided CI flake update/build failure and return a strict JSON object with the following schema:
@@ -241,19 +245,29 @@ EOF
 
   response_file="$WORK_DIR/${name}_models_resp.json"
   http_code=$(curl -sS -w "%{http_code}" -o "$response_file" \
-    -X POST "$MODELS_API_URL" \
+    -X POST "$AI_API_URL" \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer ${AI_TOKEN}" \
+    -H "Authorization: Bearer ${AI_API_KEY}" \
     -d "$payload" || echo "000")
 
-  if [[ "$http_code" == "200" ]] && jq -e '.choices[0].message.content | fromjson | .root_cause' "$response_file" >/dev/null 2>&1; then
-    jq -r '.choices[0].message.content' "$response_file" | jq '.' > "$out_json"
-    echo "GitHub Models AI analysis succeeded for ${name}."
+  if [[ "$http_code" == "200" ]] \
+    && parsed_json=$(jq -ce '
+      .choices[0].message.content
+      | strings
+      | sub("^\\s*```[a-zA-Z]*\\s*"; "")
+      | sub("\\s*```\\s*$"; "")
+      | fromjson
+      | select(type == "object" and (.root_cause | type == "string") and (.root_cause | length > 0))
+    ' "$response_file" 2>/dev/null); then
+    printf '%s\n' "$parsed_json" | jq '.' > "$out_json"
+    echo "AI triage analysis succeeded for ${name}."
   else
-    echo "Warning: GitHub Models API returned HTTP ${http_code} for ${name}. Falling back to log-based report."
+    local body_preview
+    body_preview=$(head -c 200 "$response_file" 2>/dev/null | tr '\r\n' ' ' || true)
+    echo "Warning: AI triage endpoint returned HTTP ${http_code} with invalid/non-JSON analysis for ${name} (body preview: ${body_preview}). Falling back to log-based report."
     jq -n \
       --arg root_cause "Automated update for \`${name}\` failed during stage \`${stage}\`." \
-      --arg remediation "* Check the captured build/update log below.\n* Run \`nix run .#update-${name}\` and \`nix build .#${name}\` locally inside \`nix develop\` to reproduce." \
+      --arg remediation "$fallback_remediation" \
       '{
         root_cause: $root_cause,
         suggested_remediation: $remediation,
@@ -425,7 +439,7 @@ manage_failure_issue() {
       echo ""
       echo "### Flake: \`${name}\` (Failed Stage: \`${stage}\`)"
       echo ""
-      echo "#### AI Root-Cause Analysis"
+      echo "#### Root-Cause Analysis"
       echo ""
       jq -r '.root_cause' "$ai_json"
       echo ""
@@ -464,7 +478,7 @@ manage_failure_issue() {
   if [[ -n "$open_issue_num" ]]; then
     echo "Updating existing open issue #${open_issue_num}..."
     gh issue edit "$open_issue_num" --title "$issue_title" --body-file "$issue_body_file"
-    gh issue comment "$open_issue_num" --body "cc @${AUTHOR_HANDLE} — Daily flake update check still failing as of $(date -u '+%Y-%m-%d %H:%M:%S UTC') (${failed_list_str}). Issue description has been updated with the latest AI analysis and logs."
+    gh issue comment "$open_issue_num" --body "cc @${AUTHOR_HANDLE} — Daily flake update check still failing as of $(date -u '+%Y-%m-%d %H:%M:%S UTC') (${failed_list_str}). Issue description has been updated with the latest analysis and logs."
   else
     echo "Creating new issue with label '${ISSUE_LABEL}'..."
     local created_url
@@ -500,7 +514,7 @@ close_resolved_issue_if_open() {
     return 0
   fi
 
-  if [[ -z "$AI_TOKEN" ]]; then
+  if [[ -z "$GITHUB_API_TOKEN" ]]; then
     return 0
   fi
 

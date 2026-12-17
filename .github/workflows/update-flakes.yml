@@ -16,7 +16,6 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
-  models: read
 
 concurrency:
   group: flake-updates
@@ -40,11 +39,14 @@ jobs:
       - name: Configure Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Run isolated flake updates, verification, and AI failure triage
+      - name: Run isolated flake updates, verification, and failure triage
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          AI_API_URL: ${{ vars.AI_API_URL }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
         run: |
           if [[ "${{ inputs.dry_run }}" == "true" ]]; then
             nix run .#ci-update-flakes -- --dry-run

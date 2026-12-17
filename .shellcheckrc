@@ -1,0 +1,60 @@
+# ShellCheck configuration approximating the enforceable parts of the
+# Google Shell Style Guide:
+# https://google.github.io/styleguide/shellguide.html
+#
+# Usage (inside `nix develop`):
+#   shellcheck scripts/*.sh
+#
+# Notes:
+#   - ShellCheck defaults to `--severity=style`, surfacing style, info, warning,
+#     and error findings alike.
+#   - ShellCheck does NOT enforce formatting (2-space indentation, line length,
+#     pipeline layout, or `; then` / `; do` placement).
+#   - Structural and documentation rules (file/function header comments, `main()`
+#     placement, ~100-line complexity guideline, STDERR `err()` usage) require
+#     code review; see AGENTS.md for the full repository ruleset.
+#   - Keep global `disable=` empty for standalone Bash scripts. When a specific
+#     line requires a justified exception (e.g., literal Markdown backticks),
+#     prefer a scoped inline directive with a brief rationale:
+#       # shellcheck disable=SC2016  # Literal Markdown backticks
+
+# Google Shell Style Guide: Bash is the only permitted shell scripting language
+# for executables (also acts as fallback dialect for sourced libraries).
+shell=bash
+
+# Follow `source` statements across files relative to each script's directory.
+external-sources=true
+source-path=SCRIPTDIR
+
+# --- Optional checks reflecting Google Shell Style Guide rules ---
+
+# Test expressions: prefer `[[ ... ]]` over `[ ... ]`, `test`, or `/usr/bin/[`.
+enable=require-double-brackets
+
+# Testing strings: explicitly use `-n` / `-z` instead of nullary `[[ "${var}" ]]`.
+enable=avoid-nullary-conditions
+
+# Readability & correctness: prefer `-ne` / `!=` over negated comparisons.
+enable=avoid-negated-conditions
+
+# Quoting: always quote variable expansions unless unquoted expansion is required.
+enable=quote-safe-variables
+
+# Variable expansion: prefer `${var}` over `$var` while leaving single-character
+# shell specials and positional parameters (`$1`, `$?`, `$@`, `$#`) unbraced.
+enable=require-variable-braces
+
+# Prefer builtins over external commands (`command -v` instead of `which`, and
+# avoid unnecessary `cat` pipelines).
+enable=deprecate-which
+enable=useless-use-of-cat
+
+# Check return values and `set -e` safety: detect `set -e` suppression inside
+# functions and additional masked return values in command substitutions.
+enable=check-set-e-suppressed
+enable=check-extra-masked-returns
+
+# Defensive control flow (`*)` default branch) and `set -u` safety for
+# UPPER_CASE constants and environment variables.
+enable=add-default-case
+enable=check-unassigned-uppercase

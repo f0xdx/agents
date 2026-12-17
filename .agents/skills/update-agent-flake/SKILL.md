@@ -100,5 +100,16 @@ When adding new agent tooling:
    * If the agent is in upstream Home Manager and requires an external bridge, add it as a Standalone ACP Bridge (`pkgs/acp/<name>-acp/`, Pattern 2).
    * If the agent is not in upstream Home Manager, add it as an Integrated Agent Flake (`pkgs/agents/<name>/`, Pattern 1).
    * If the tool is a standalone cross-harness bridge, gateway, or utility not in upstream Home Manager, add it as a Standalone Agent Tool Flake (`pkgs/tools/<name>/`, Pattern 3).
-3. Ensure the update script (`scripts/update_<name>.sh` or `scripts/update_<name>_acp.sh`) is registered in root `flake.nix` under `apps`, included in `update-flakes`, and listed as `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` in `FLAKES` inside `scripts/ci_update_and_triage.sh`.
+3. Ensure the update script (`scripts/update_<name>.sh` or `scripts/update_<name>_acp.sh`) follows the Google Shell Style Guide rules below, passes `shellcheck` against the root `.shellcheckrc` inside `nix develop`, is registered in root `flake.nix` under `apps`, is included in `update-flakes`, and is listed as `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` in `FLAKES` inside `scripts/ci_update_and_triage.sh`.
 4. Add an entry to the Agent Reference Table above.
+
+## Shell Script Standards (Google Shell Style Guide)
+
+When writing or modifying scripts under `scripts/`, adhere to the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html) and verify with `nix develop --command shellcheck scripts/*.sh` (configured via root `.shellcheckrc`):
+
+* Use `#!/usr/bin/env bash` (for NixOS/macOS portability, no flags on the shebang) with `set -euo pipefail`, and keep scripts concise and linear (~100 lines or consider Python/Go for complex logic).
+* Send all error messages to STDERR (`>&2`, e.g., via an `err()` helper), check return values explicitly, and declare `local` variables separately from command substitutions (`local val; val="$(cmd)"`) so exit codes are never masked.
+* Always double-quote expansions (`"${var}"`, `"$(cmd)"`, `"$@"`), prefer brace-delimited `${var}` (leaving single-char specials/positionals like `$1`, `$?`, `$@` unbraced), and use arrays (`"${args[@]}"`) for flag lists.
+* Prefer `[[ ... ]]` with explicit `-n` / `-z` tests over `[ ... ]` or `test`, `$(...)` over backticks, `(( ... ))` / `$(( ... ))` over `let`/`expr`, and builtins (`command -v`, `${var//a/b}`) over external tools (`which`, `sed`, useless `cat`).
+* Avoid piping into `while` (use `done < <(cmd)` or `readarray`/`mapfile`), guard wildcards with `./*`, include a default `*)` branch in `case` statements, and never use `eval` or aliases.
+* Format with 2-space indentation (no tabs), `; then` / `; do` on the same line, `lower_snake_case` for functions and `local` variables, `UPPER_SNAKE_CASE` with `readonly` for constants/env vars, header comments on files and non-trivial functions, and a bottom-most `main "$@"` entrypoint for multi-function scripts.

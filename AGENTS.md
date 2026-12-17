@@ -53,6 +53,9 @@ aggregate management through a root flake.
   directories or runner paths) are correctly set by wrappers.
 * Flake Check: Run `nix flake check` in the root and in `pkgs/<category>/<name>/` to
   ensure structural integrity.
+* Shell Linting: Whenever adding or modifying shell scripts, run
+  `shellcheck scripts/*.sh` inside `nix develop` so changes are validated
+  against the repository's `.shellcheckrc`.
 
 ## Code Style & Architecture Conventions
 
@@ -61,6 +64,71 @@ aggregate management through a root flake.
 * use `*` for bullet point lists
 * avoid bold face as leading element in bullet point lists; where applicable,
   use sub-headings
+
+### Shell Scripts (Google Shell Style Guide)
+
+All shell scripts in this repository MUST adhere to the
+[Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html)
+and pass `shellcheck` using the root `.shellcheckrc` inside `nix develop`.
+Avoid adding global `disable=` entries to `.shellcheckrc`; when an individual
+line requires a justified exception, use a narrowly scoped inline
+`# shellcheck disable=SCxxxx` directive with a brief comment explaining why.
+
+#### Shell Choice, Scope & Portability
+
+* Bash Only: Write executable scripts in Bash. Keep scripts concise and linear
+  (if a script grows well past ~100 lines or needs complex data structures,
+  prefer a structured language such as Python or Go).
+* Shebang & Strict Mode: For NixOS and macOS portability, use
+  `#!/usr/bin/env bash` with no flags on the shebang line, and set options
+  explicitly via `set -euo pipefail`.
+* Files & Sourcing: Keep update scripts under `scripts/update_<name>.sh` (for
+  repository convention); sourced libraries must use `.sh`, must not be
+  executable, and must be loaded with `source` rather than `.`.
+
+#### Error Handling & Return Values
+
+* Explicit Return Checks: Always check return values (`if ! cmd; then ...`),
+  save `PIPESTATUS` immediately when inspecting pipeline stages, and avoid
+  masking exit codes inside command substitutions or `local` declarations
+  (declare `local var` before `var="$(cmd)"`).
+* STDERR for Errors: Send all error messages to STDERR (`>&2`), ideally via a
+  dedicated `err()` helper, reserving STDOUT for operational output and data.
+* `set -e` Pitfalls: Watch for silent `set -e` suppression inside functions
+  called in conditionals/lists (`func && ...`) and arithmetic expressions that
+  evaluate to `0` (e.g., `(( i++ ))`).
+
+#### Quoting, Expansion & Builtins
+
+* Always Quote: Double-quote variable expansions, command substitutions, and
+  strings with spaces or metacharacters (`"${var}"`, `"$(cmd)"`, `"$@"`). Use
+  Bash arrays (`"${args[@]}"`) for argument lists rather than word splitting.
+* Variable Braces: Prefer brace-delimited variables (`"${var}"`), while leaving
+  single-character shell specials and positional parameters (`$1`, `$?`, `$@`,
+  `$#`) unbraced unless needed for disambiguation (`${10}`, `${1}0`).
+* Conditionals & Substitutions: Prefer `[[ ... ]]` over `[ ... ]` or `test`,
+  use explicit `-n` / `-z` string tests and direct operators (`-ne`, `!=`), use
+  `$(command)` instead of backticks, and use `(( ... ))` / `$(( ... ))` instead
+  of `let`, `$[ ... ]`, or `expr`.
+* Builtins & Safe Patterns: Prefer shell builtins and parameter expansion
+  (`command -v`, `${var//a/b}`) over external tools (`which`, `sed`, useless
+  `cat`). Avoid piping into `while` (use process substitution `done < <(cmd)`
+  or `readarray`/`mapfile`). Guard filename wildcards with `./*`. Never use
+  `eval`, aliases in scripts, or SUID/SGID permissions.
+
+#### Structure, Naming & Formatting
+
+* Formatting: Indent with 2 spaces (no tabs), place `; then` and `; do` on the
+  same line as `if`/`for`/`while`, split long pipelines with leading `|`
+  indented by 2 spaces, and include a default `*)` branch in `case` statements.
+* Naming & Scope: Use `lower_snake_case` for functions and variables, always
+  declare function-local and loop variables with `local`, and use
+  `UPPER_SNAKE_CASE` with `readonly` for constants and exported environment
+  variables.
+* Organization & Comments: Include a file header comment describing purpose and
+  usage; document non-trivial and library functions (globals, arguments,
+  outputs, return values); place helper functions above a bottom-most `main()`
+  invoked via `main "$@"` in multi-function scripts.
 
 ### Repository Structure
 
@@ -205,7 +273,10 @@ To add agent tooling to this collection, follow this decision tree:
 ### Automated Updates
 
 * Update App: Run `nix run .#update-<name>` (or `nix run .#update-<name>-acp`) to fetch the latest version info and update locks.
-* Script Convention: Update scripts should be placed in `scripts/`, use `jq` for robust JSON handling, and update both sub-flake and root flake locks.
+* Script Convention: Update scripts should be placed in `scripts/`, adhere to
+  the Google Shell Style Guide (passing `shellcheck` with root `.shellcheckrc`),
+  use `jq` for robust JSON handling, and update both sub-flake and root flake
+  locks.
 * Skill Maintenance: Maintain the unified `.agents/skills/update-agent-flake` skill when adding or updating flakes in this collection.
 
 ## Commit Guidelines

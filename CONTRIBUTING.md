@@ -144,7 +144,7 @@ Before adding a new package, consult the [ACP Registry](https://github.com/agent
 ### Nix and Shell Guidelines
 
 * Ensure evaluations and builds produce zero Nix warnings (use `pkgs.stdenv.hostPlatform.system` rather than `pkgs.system`)
-* Keep all shell scripts compatible with `shellcheck` (`pkgs.writeShellApplication` checks inline flake app wrappers during `nix flake check`, and `shellcheck` is included in `nix develop` for linting standalone scripts via `shellcheck scripts/*.sh`)
+* Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html) for all shell scripts and keep them passing `shellcheck` against the root [`.shellcheckrc`](./.shellcheckrc) (`pkgs.writeShellApplication` checks inline flake app wrappers during `nix flake check`, and `shellcheck` is included in `nix develop` for linting standalone scripts via `shellcheck scripts/*.sh`)
 * Never embed credentials, tokens, or network calls inside Nix build phases
 
 ### Markdown Style

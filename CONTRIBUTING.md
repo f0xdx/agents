@@ -36,7 +36,7 @@ Derivations must never perform network operations at build time. All prebuilt bi
 
 ### Entering the Development Shell
 
-Always use the tools provided by the root development shell (`jq`, `curl`, `nix`, `git`, `gh`, `gnused`, `gnugrep`, `gawk`, `findutils`) rather than relying on host-installed utilities:
+Always use the maintenance helper tools provided by the root development shell (`jq`, `curl`, `git`, `gh`, `gnused`, `gnugrep`, `gawk`, `findutils`) rather than relying on host-installed utilities (`nix` itself is intentionally inherited from the host so it stays compatible with your Nix distribution and `/etc/nix/nix.conf`):
 
 ```bash
 nix develop

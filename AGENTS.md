@@ -10,13 +10,17 @@ flake.
 ### Environment
 
 * Development Shell: Use `nix develop` in the root directory to get a shell with
-  required commands, e.g., `jq`, `curl`, `nix`, `git` etc..
-* Nix Version: Requires Nix with `flakes` and `nix-command` experimental
-  features enabled.
-* Tooling Consistency: Always use tools provided by the root `flake.nix` dev
-  shell (`buildInputs`). Avoid using global or system-wide versions of these
-  tools. If a new tool is required for maintenance, add it to the
-  `devShells.default` in the root `flake.nix`.
+  required commands, e.g., `jq`, `curl`, `git`, `gh`, etc.
+* Nix Version: Requires a host Nix installation with `flakes` and `nix-command`
+  experimental features enabled. `nix` itself is intentionally inherited from
+  the host environment rather than bundled in `devShells.default` or update
+  apps so it stays aligned with the host's Nix distribution (e.g., Determinate
+  Nix, upstream Nix, or Lix) and `/etc/nix/nix.conf`.
+* Tooling Consistency: Always use maintenance helper tools provided by the root
+  `flake.nix` dev shell (`buildInputs`), rather than global or system-wide
+  versions (with `nix` itself intentionally inherited from the host). If a new
+  tool is required for maintenance, add it to `updateRuntimeInputs` in the root
+  `flake.nix`.
 
 ### Building
 

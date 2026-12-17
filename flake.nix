@@ -29,7 +29,6 @@
         updateRuntimeInputs = with pkgs; [
           jq
           curl
-          nix
           git
           coreutils
           gnused
@@ -46,6 +45,10 @@
             inherit name;
             runtimeInputs = updateRuntimeInputs;
             text = ''
+              if ! command -v nix >/dev/null 2>&1; then
+                echo "Error: nix not found in PATH" >&2
+                exit 1
+              fi
               REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
               cd "$REPO_ROOT"
               ${scriptBody}

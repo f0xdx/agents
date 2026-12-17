@@ -36,7 +36,7 @@ Derivations must never perform network operations at build time. All prebuilt bi
 
 ### Entering the Development Shell
 
-Always use the maintenance helper tools provided by the root development shell (`jq`, `curl`, `git`, `gh`, `gnused`, `gnugrep`, `gawk`, `findutils`) rather than relying on host-installed utilities (`nix` itself is intentionally inherited from the host so it stays compatible with your Nix distribution and `/etc/nix/nix.conf`):
+Always use the tools provided by the root development shell rather than relying on host-installed utilities (`nix` itself is intentionally inherited from the host so it stays compatible with your Nix distribution and `/etc/nix/nix.conf`). The dev shell includes the update/CI runtime helpers (`jq`, `curl`, `git`, `gh`, `gnused`, `gnugrep`, `gawk`, `findutils`) as well as development-only tools (`scc`, `shellcheck`) that are excluded from CI and update app closures:
 
 ```bash
 nix develop
@@ -144,7 +144,7 @@ Before adding a new package, consult the [ACP Registry](https://github.com/agent
 ### Nix and Shell Guidelines
 
 * Ensure evaluations and builds produce zero Nix warnings (use `pkgs.stdenv.hostPlatform.system` rather than `pkgs.system`)
-* Keep all shell scripts compatible with `shellcheck` (enforced automatically by `pkgs.writeShellApplication` during `nix flake check`)
+* Keep all shell scripts compatible with `shellcheck` (`pkgs.writeShellApplication` checks inline flake app wrappers during `nix flake check`, and `shellcheck` is included in `nix develop` for linting standalone scripts via `shellcheck scripts/*.sh`)
 * Never embed credentials, tokens, or network calls inside Nix build phases
 
 ### Markdown Style

@@ -37,6 +37,11 @@
           gh
         ];
 
+        devTools = with pkgs; [
+          scc
+          shellcheck
+        ];
+
         mkUpdateApp = name: description: scriptBody: {
           type = "app";
           meta = { inherit description; };
@@ -65,14 +70,15 @@
           default = junieOutputs.packages.${system}.junie;
         };
 
-        # Aggregated devShell with repository management tools
+        # Aggregated devShell with repository management and development tools
         devShells.default = pkgs.mkShell {
           name = "flakes-management-shell";
-          buildInputs = updateRuntimeInputs;
+          packages = updateRuntimeInputs ++ devTools;
 
           shellHook = ''
             echo "Nix Flakes Management Shell"
             echo "Available commands: nix run .#update-flakes, nix run .#ci-update-flakes, nix run .#update-junie, nix run .#update-cortex-code, nix run .#update-codex-acp, nix run .#update-air-cli"
+            echo "Dev tools: scc, shellcheck"
           '';
         };
 

@@ -10,17 +10,22 @@ aggregate management through a root flake.
 ### Environment
 
 * Development Shell: Use `nix develop` in the root directory to get a shell with
-  required commands, e.g., `jq`, `curl`, `git`, `gh`, etc.
+  required maintenance commands (`jq`, `curl`, `git`, `gh`, etc.) and
+  development-only tools (`scc`, `shellcheck`).
 * Nix Version: Requires a host Nix installation with `flakes` and `nix-command`
   experimental features enabled. `nix` itself is intentionally inherited from
   the host environment rather than bundled in `devShells.default` or update
   apps so it stays aligned with the host's Nix distribution (e.g., Determinate
   Nix, upstream Nix, or Lix) and `/etc/nix/nix.conf`.
-* Tooling Consistency: Always use maintenance helper tools provided by the root
-  `flake.nix` dev shell (`buildInputs`), rather than global or system-wide
-  versions (with `nix` itself intentionally inherited from the host). If a new
-  tool is required for maintenance, add it to `updateRuntimeInputs` in the root
-  `flake.nix`.
+* Tooling Consistency: Always use maintenance and development tools provided by
+  the root `flake.nix` dev shell (`packages`), rather than global or system-wide
+  versions (with `nix` itself intentionally inherited from the host). Keep
+  runtime and development tooling cleanly separated in the root `flake.nix`:
+  * Add tools required at runtime by update or CI scripts to
+    `updateRuntimeInputs` (shared by `mkUpdateApp` and `devShells.default`).
+  * Add tools used only for local development, linting, or analysis (such as
+    `scc` and `shellcheck`) to `devTools` so they are bundled only in
+    `devShells.default` and stay out of update/CI app closures.
 
 ### Building
 

@@ -1,12 +1,14 @@
 { pkgs, metadata, ... }:
 
+let
+  systemMeta = metadata.systems.${pkgs.stdenv.hostPlatform.system};
+in
 pkgs.stdenv.mkDerivation {
   pname = "air-cli";
-  version = metadata.version;
+  inherit (metadata) version;
 
   src = pkgs.fetchurl {
-    url = metadata.systems."${pkgs.stdenv.hostPlatform.system}".url;
-    sha256 = metadata.systems."${pkgs.stdenv.hostPlatform.system}".sha256;
+    inherit (systemMeta) url sha256;
   };
 
   nativeBuildInputs = [ pkgs.installShellFiles ];
@@ -42,10 +44,10 @@ pkgs.stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  meta = with pkgs.lib; {
+  meta = {
     description = "JetBrains Air CLI for bridging AI coding agents to JetBrains AI";
     homepage = "https://www.jetbrains.com/help/air/cli-about.html";
-    license = licenses.unfree;
+    license = pkgs.lib.licenses.unfree;
     platforms = builtins.attrNames metadata.systems;
     mainProgram = "air";
   };

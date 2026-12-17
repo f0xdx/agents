@@ -1,0 +1,6 @@
+# Statix configuration for this repository.
+# All upstream lints remain enabled by default; run `statix list` to view them.
+# Avoid adding global entries to `disabled` without a documented rationale.
+
+disabled = []
+ignore = [".direnv"]

@@ -59,7 +59,10 @@ nix build .#<name>
 # Verify binary help output
 ./result/bin/<binary-name> --help
 
-# Structural flake check
+# Format any modified Nix files (RFC 166)
+nix fmt
+
+# Structural, formatting, Nix lint, and shellcheck verification
 nix flake check
 nix flake check ./pkgs/<category>/<name>
 ```
@@ -103,9 +106,16 @@ When adding new agent tooling:
 3. Ensure the update script (`scripts/update_<name>.sh` or `scripts/update_<name>_acp.sh`) follows the Google Shell Style Guide rules below, passes `shellcheck` against the root `.shellcheckrc` inside `nix develop`, is registered in root `flake.nix` under `apps`, is included in `update-flakes`, and is listed as `<name>:pkgs/<category>/<name>:scripts/update_<name>.sh` in `FLAKES` inside `scripts/ci_update_and_triage.sh`.
 4. Add an entry to the Agent Reference Table above.
 
+## Nix Code Standards (RFC 166 & Nixpkgs Best Practices)
+
+When modifying any `.nix` file, format with `nix fmt` and verify with `nix flake check` (which runs `nixfmt --check`, `statix check` against root `statix.toml`, `deadnix --fail --warn-used-underscore`, `nixf-diagnose`, and `shellcheck`):
+
+* Avoid `with` and `rec`; prefer explicit `pkgs.*` / `pkgs.lib.*`, `let ... in`, `inherit`, and `stdenv.mkDerivation (finalAttrs: { ... })` when self-referencing.
+* Prefix intentionally unused lambda arguments with `_` (e.g., `final: _prev:`), avoid redundant quotes around attribute path interpolations (`metadata.systems.${system}`), and always use `pkgs.stdenv.hostPlatform.system` and `pkgs.lib.getExe` where applicable.
+
 ## Shell Script Standards (Google Shell Style Guide)
 
-When writing or modifying scripts under `scripts/`, adhere to the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html) and verify with `nix develop --command shellcheck scripts/*.sh` (configured via root `.shellcheckrc`):
+When writing or modifying scripts under `scripts/`, adhere to the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html) and verify with `nix develop --command shellcheck scripts/*.sh scripts/lib/*.sh` (configured via root `.shellcheckrc`):
 
 * Use `#!/usr/bin/env bash` (for NixOS/macOS portability, no flags on the shebang) with `set -euo pipefail`, and keep scripts concise and linear (~100 lines or consider Python/Go for complex logic).
 * Send all error messages to STDERR (`>&2`, e.g., via an `err()` helper), check return values explicitly, and declare `local` variables separately from command substitutions (`local val; val="$(cmd)"`) so exit codes are never masked.

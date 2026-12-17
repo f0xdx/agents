@@ -1,15 +1,20 @@
 { pkgs, metadata, ... }:
 
+let
+  systemMeta = metadata.systems.${pkgs.stdenv.hostPlatform.system};
+in
 pkgs.stdenv.mkDerivation {
   pname = "junie";
-  version = metadata.version;
+  inherit (metadata) version;
 
   src = pkgs.fetchurl {
-    url = metadata.systems."${pkgs.stdenv.hostPlatform.system}".url;
-    sha256 = metadata.systems."${pkgs.stdenv.hostPlatform.system}".sha256;
+    inherit (systemMeta) url sha256;
   };
 
-  nativeBuildInputs = [ pkgs.unzip pkgs.makeWrapper ];
+  nativeBuildInputs = [
+    pkgs.unzip
+    pkgs.makeWrapper
+  ];
 
   sourceRoot = ".";
 
@@ -22,7 +27,7 @@ pkgs.stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/bin
-    
+
     # Replicate search logic from install.sh shim and ACP registry archive layout
     if [ -d "Applications/junie.app" ]; then
       # macOS app bundle (found in Applications subfolder)
@@ -55,7 +60,7 @@ pkgs.stdenv.mkDerivation {
       ls -R
       exit 1
     fi
-    
+
     # Wrap the binary to set necessary environment variables
     # Based on install.sh shim: EJ_RUNNER_PWD and JUNIE_DATA
     makeWrapper "$BINARY" "$out/bin/junie" \
@@ -64,10 +69,10 @@ pkgs.stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  meta = with pkgs.lib; {
+  meta = {
     description = "Junie CLI Agent by JetBrains";
     homepage = "https://junie.jetbrains.com";
-    license = licenses.unfree;
+    license = pkgs.lib.licenses.unfree;
     platforms = builtins.attrNames metadata.systems;
     mainProgram = "junie";
   };

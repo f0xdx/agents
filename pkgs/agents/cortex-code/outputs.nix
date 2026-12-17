@@ -1,10 +1,16 @@
-{ self, nixpkgs, utils, ... }:
+{
+  self,
+  nixpkgs,
+  utils,
+  ...
+}:
 
 let
   metadata = builtins.fromJSON (builtins.readFile ./metadata.json);
   supportedSystems = builtins.attrNames metadata.systems;
 in
-utils.lib.eachSystem supportedSystems (system:
+utils.lib.eachSystem supportedSystems (
+  system:
   let
     pkgs = import nixpkgs {
       inherit system;
@@ -22,19 +28,28 @@ utils.lib.eachSystem supportedSystems (system:
       buildInputs = [ cortexCodePkg ];
     };
   }
-) // {
+)
+// {
   # Overlays
-  overlays = rec {
-    cortex-code = final: prev: {
-      cortex-code = self.packages.${final.stdenv.hostPlatform.system}.cortex-code;
-      coco = final.cortex-code;
+  overlays =
+    let
+      cortex-code = final: _prev: {
+        cortex-code = self.packages.${final.stdenv.hostPlatform.system}.cortex-code;
+        coco = final.cortex-code;
+      };
+    in
+    {
+      inherit cortex-code;
+      default = cortex-code;
     };
-    default = cortex-code;
-  };
 
   # Home Manager Module
-  homeManagerModules = rec {
-    cortex-code = import ./module.nix { inherit self metadata; };
-    default = cortex-code;
-  };
+  homeManagerModules =
+    let
+      cortex-code = import ./module.nix { inherit self metadata; };
+    in
+    {
+      inherit cortex-code;
+      default = cortex-code;
+    };
 }

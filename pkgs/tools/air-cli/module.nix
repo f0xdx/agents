@@ -1,20 +1,30 @@
-{ self, metadata ? builtins.fromJSON (builtins.readFile ./metadata.json) }:
-{ config, lib, pkgs, ... }:
+{ self, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.programs.air-cli;
   jsonFormat = pkgs.formats.json { };
   system = pkgs.stdenv.hostPlatform.system;
   effectiveSettings = {
     release_track = cfg.package.version;
-  } // cfg.settings;
+  }
+  // cfg.settings;
   settingsFile = jsonFormat.generate "air-cli-settings.json" effectiveSettings;
 
-  detectProgramPackage = programName:
-    if (config.programs ? ${programName})
+  detectProgramPackage =
+    programName:
+    if
+      (config.programs ? ${programName})
       && (config.programs.${programName}.enable or false)
       && ((config.programs.${programName}.package or null) != null)
-    then config.programs.${programName}.package
-    else null;
+    then
+      config.programs.${programName}.package
+    else
+      null;
 
   bridgeSpecs = {
     claude = {
@@ -43,22 +53,28 @@ let
     };
   };
 
-  mkBridgePackage = name: bridgeCfg:
+  mkBridgePackage =
+    name: bridgeCfg:
     let
       isCopilot = name == "copilot";
-      airRunArgs =
-        [ "agents" "run" name ]
-        ++ lib.optionals isCopilot (
-          [ "--provider=${bridgeCfg.provider}" ]
-          ++ lib.optional (bridgeCfg.model != null) "--model=${bridgeCfg.model}"
-        );
+      airRunArgs = [
+        "agents"
+        "run"
+        name
+      ]
+      ++ lib.optionals isCopilot (
+        [ "--provider=${bridgeCfg.provider}" ]
+        ++ lib.optional (bridgeCfg.model != null) "--model=${bridgeCfg.model}"
+      );
       airRunArgsStr = lib.escapeShellArgs airRunArgs;
       extraArgsStr = lib.escapeShellArgs bridgeCfg.extraArgs;
     in
     pkgs.writeShellApplication {
       name = bridgeCfg.commandName;
-      runtimeInputs = [ cfg.package ]
-        ++ lib.optional (bridgeCfg.targetPackage != null) bridgeCfg.targetPackage;
+      runtimeInputs = [
+        cfg.package
+      ]
+      ++ lib.optional (bridgeCfg.targetPackage != null) bridgeCfg.targetPackage;
       text =
         if bridgeCfg.extraArgs == [ ] then
           ''
@@ -70,13 +86,11 @@ let
           '';
     };
 
-  mkBridgeOption = name: spec:
+  mkBridgeOption =
+    name: spec:
     let
       isCopilot = name == "copilot";
-      defaultTargetPkg =
-        if spec.hmProgram != null
-        then detectProgramPackage spec.hmProgram
-        else null;
+      defaultTargetPkg = if spec.hmProgram != null then detectProgramPackage spec.hmProgram else null;
       bridgeCfg = cfg.bridges.${name};
       wrapperPkg = mkBridgePackage name bridgeCfg;
     in
@@ -121,7 +135,10 @@ let
     }
     // lib.optionalAttrs isCopilot {
       provider = lib.mkOption {
-        type = lib.types.enum [ "openai" "anthropic" ];
+        type = lib.types.enum [
+          "openai"
+          "anthropic"
+        ];
         default = "openai";
         description = "Model provider required by `air agents run copilot` (`openai` or `anthropic`).";
       };
@@ -147,7 +164,7 @@ in
     };
 
     settings = lib.mkOption {
-      type = jsonFormat.type;
+      inherit (jsonFormat) type;
       default = { };
       description = ''
         User-configurable settings merged into ~/.jetbrains-central/config.json.
@@ -184,7 +201,7 @@ in
       if [ -f "$CONFIG_FILE" ]; then
         if [ -z "''${DRY_RUN:-}" ]; then
           TMP_FILE=$(mktemp "$CONFIG_DIR/.config.json.XXXXXX")
-          if ${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$CONFIG_FILE" "${settingsFile}" > "$TMP_FILE" 2>/dev/null; then
+          if ${pkgs.lib.getExe pkgs.jq} -s '.[0] * .[1]' "$CONFIG_FILE" "${settingsFile}" > "$TMP_FILE" 2>/dev/null; then
             chmod 600 "$TMP_FILE"
             mv -f "$TMP_FILE" "$CONFIG_FILE"
           else

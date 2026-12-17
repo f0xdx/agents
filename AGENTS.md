@@ -11,7 +11,8 @@ aggregate management through a root flake.
 
 * Development Shell: Use `nix develop` in the root directory to get a shell with
   required maintenance commands (`jq`, `curl`, `git`, `gh`, etc.) and
-  development-only tools (`scc`, `shellcheck`).
+  development-only tools (`scc`, `shellcheck`, `nixfmt`, `statix`, `deadnix`,
+  `nixf-diagnose`, `nixd`).
 * Nix Version: Requires a host Nix installation with `flakes` and `nix-command`
   experimental features enabled. `nix` itself is intentionally inherited from
   the host environment rather than bundled in `devShells.default` or update
@@ -23,8 +24,9 @@ aggregate management through a root flake.
   runtime and development tooling cleanly separated in the root `flake.nix`:
   * Add tools required at runtime by update or CI scripts to
     `updateRuntimeInputs` (shared by `mkUpdateApp` and `devShells.default`).
-  * Add tools used only for local development, linting, or analysis (such as
-    `scc` and `shellcheck`) to `devTools` so they are bundled only in
+  * Add tools used only for local development, formatting, linting, or analysis
+    (such as `scc`, `shellcheck`, `nixfmt`, `statix`, `deadnix`,
+    `nixf-diagnose`, and `nixd`) to `devTools` so they are bundled only in
     `devShells.default` and stay out of update/CI app closures.
 
 ### Building
@@ -52,10 +54,16 @@ aggregate management through a root flake.
 * Wrapper Verification: Ensure required environment variables (e.g., data
   directories or runner paths) are correctly set by wrappers.
 * Flake Check: Run `nix flake check` in the root and in `pkgs/<category>/<name>/` to
-  ensure structural integrity.
+  ensure structural integrity. In the root flake, `nix flake check` also runs
+  pure verification checks for RFC 166 formatting (`nixfmt --check`),
+  Nix anti-patterns (`statix check`), dead code (`deadnix`), semantic diagnostics
+  (`nixf-diagnose`), and Bash linting (`shellcheck`).
+* Nix Formatting: Run `nix fmt` from the root (backed by `pkgs.nixfmt-tree`)
+  whenever adding or modifying `.nix` files.
 * Shell Linting: Whenever adding or modifying shell scripts, run
-  `shellcheck scripts/*.sh` inside `nix develop` so changes are validated
-  against the repository's `.shellcheckrc`.
+  `shellcheck scripts/*.sh scripts/lib/*.sh` inside `nix develop` (or
+  `nix flake check`) so changes are validated against the repository's
+  `.shellcheckrc`.
 
 ## Code Style & Architecture Conventions
 
@@ -64,6 +72,56 @@ aggregate management through a root flake.
 * use `*` for bullet point lists
 * avoid bold face as leading element in bullet point lists; where applicable,
   use sub-headings
+
+### Nix Code Style & Conventions (RFC 166 & Nixpkgs Best Practices)
+
+All `.nix` files in this repository MUST adhere to RFC 166 formatting and
+pass all root `nix flake check` validations (`nixfmt --check`, `statix check`
+using root `statix.toml`, `deadnix --fail --warn-used-underscore`, and
+`nixf-diagnose`). Avoid adding global entries to `disabled` in `statix.toml`
+without a documented rationale.
+
+#### Formatting & Tooling
+
+* Official Formatter: Format all Nix code with `nix fmt` (exposing
+  `pkgs.nixfmt-tree` via `formatter.<system>`), adhering strictly to RFC 166.
+* Editor LSP: `nixd` is provided in `devTools` for flake- and module-aware
+  completions and diagnostics aligned with `nixf-diagnose`.
+* Static Analysis: Keep all `.nix` files clean under `statix check .`,
+  `deadnix --fail --warn-used-underscore .`, and `nixf-diagnose`.
+
+#### Language & Idiom Hygiene
+
+* Avoid `with`: Do not use `with` blocks (including `meta = with pkgs.lib;`).
+  Use explicit attribute paths (`pkgs.lib.licenses.*`, `pkgs.jq`) or `inherit`
+  so scopes remain statically clear.
+* Avoid `rec`: Do not use `rec { ... }` attribute sets. Use `let ... in`
+  bindings for general attribute sets, and `stdenv.mkDerivation (finalAttrs: { ... })`
+  when derivation attributes reference one another.
+* Prefer `inherit`: Use `inherit x;` and `inherit (attrset) a b;` over manual
+  assignments (`x = x;`, `version = metadata.version;`).
+* Unused Arguments: Prefix intentionally unused lambda arguments with `_`
+  (e.g., `final: _prev:` in overlays) and remove unused attrset pattern inputs.
+* Attribute Paths & Platform: Avoid redundant quotes around attribute path
+  interpolations (`metadata.systems.${system}` rather than
+  `metadata.systems."${system}"`), and always use
+  `pkgs.stdenv.hostPlatform.system` instead of deprecated `pkgs.system`.
+* Binaries & Metadata: Always declare `meta.mainProgram` on package derivations
+  and prefer `pkgs.lib.getExe` / `pkgs.lib.getExe'` over hardcoded
+  `"${pkg}/bin/..."` paths where applicable.
+
+#### Home Manager Modules & Overlays
+
+* Module Structure: Use the standard `{ config, lib, pkgs, ... }:` signature
+  with `let cfg = config.programs.<name>; in { options = ...; config = lib.mkIf cfg.enable { ... }; }`.
+* Option Definitions: Use `lib.mkEnableOption` and `lib.mkOption` with explicit
+  `type` and `description`, marking read-only contract outputs (`acp.command`,
+  `acp.args`, `acp.env`, bridge `package`/`command`) with `readOnly = true`.
+* Inline Shell Wrappers: Prefer `pkgs.writeShellApplication` for inline shell
+  wrappers so strict mode (`set -euo pipefail`) and build-time `shellcheck`
+  validation are applied automatically.
+* Overlay Composition: Compose aggregate overlays with
+  `nixpkgs.lib.composeManyExtensions`.
 
 ### Shell Scripts (Google Shell Style Guide)
 

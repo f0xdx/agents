@@ -1,22 +1,29 @@
-{ self, metadata ? builtins.fromJSON (builtins.readFile ./metadata.json) }:
-{ config, lib, pkgs, ... }:
+{
+  self,
+  metadata ? builtins.fromJSON (builtins.readFile ./metadata.json),
+}:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.programs.codex.acp;
   aliasCfg = config.programs.codex-acp;
   system = pkgs.stdenv.hostPlatform.system;
   defaultPkg = self.packages.${system}.codex-acp;
   effectivePkg =
-    if aliasCfg.enable && aliasCfg.package != defaultPkg
-    then aliasCfg.package
-    else cfg.package;
+    if aliasCfg.enable && aliasCfg.package != defaultPkg then aliasCfg.package else cfg.package;
   hasUpstreamCodex =
     (config.programs ? codex)
     && (config.programs.codex.enable or false)
     && ((config.programs.codex.package or null) != null);
   defaultCodexPath =
-    if hasUpstreamCodex
-    then "${config.programs.codex.package}/bin/codex"
-    else (metadata.env.CODEX_PATH or "codex");
+    if hasUpstreamCodex then
+      "${config.programs.codex.package}/bin/codex"
+    else
+      (metadata.env.CODEX_PATH or "codex");
   defaultEnv = (metadata.env or { }) // {
     CODEX_PATH = defaultCodexPath;
   };

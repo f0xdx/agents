@@ -6,7 +6,12 @@
     utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs, utils }@inputs:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      utils,
+    }@inputs:
     let
       supportedSystems = [
         "x86_64-linux"
@@ -18,56 +23,109 @@
       codexAcpOutputs = import ./pkgs/acp/codex-acp/outputs.nix inputs;
       airCliOutputs = import ./pkgs/tools/air-cli/outputs.nix inputs;
     in
-    utils.lib.eachSystem supportedSystems (system:
+    utils.lib.eachSystem supportedSystems (
+      system:
       let
         pkgs = import nixpkgs {
           inherit system;
-          config.allowUnfreePredicate = pkg: builtins.elem (nixpkgs.lib.getName pkg) [ "junie" "cortex-code" "air-cli" ];
+          config.allowUnfreePredicate =
+            pkg:
+            builtins.elem (nixpkgs.lib.getName pkg) [
+              "junie"
+              "cortex-code"
+              "air-cli"
+            ];
         };
 
-        updateRuntimeInputs = with pkgs; [
-          jq
-          curl
-          git
-          coreutils
-          gnused
-          gnugrep
-          gawk
-          findutils
-          gh
+        updateRuntimeInputs = [
+          pkgs.jq
+          pkgs.curl
+          pkgs.git
+          pkgs.coreutils
+          pkgs.gnused
+          pkgs.gnugrep
+          pkgs.gawk
+          pkgs.findutils
+          pkgs.gh
         ];
 
-        devTools = with pkgs; [
-          scc
-          shellcheck
+        devTools = [
+          pkgs.scc
+          pkgs.shellcheck
+          pkgs.nixfmt
+          pkgs.statix
+          pkgs.deadnix
+          pkgs.nixf-diagnose
+          pkgs.nixd
         ];
 
         mkUpdateApp = name: description: scriptBody: {
           type = "app";
-          meta = { inherit description; };
-          program = "${pkgs.writeShellApplication {
-            inherit name;
-            runtimeInputs = updateRuntimeInputs;
-            text = ''
-              if ! command -v nix >/dev/null 2>&1; then
-                echo "Error: nix not found in PATH" >&2
-                exit 1
-              fi
-              REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-              cd "$REPO_ROOT"
-              ${scriptBody}
-            '';
-          }}/bin/${name}";
+          meta = {
+            inherit description;
+          };
+          program = pkgs.lib.getExe (
+            pkgs.writeShellApplication {
+              inherit name;
+              runtimeInputs = updateRuntimeInputs;
+              text = ''
+                if ! command -v nix >/dev/null 2>&1; then
+                  echo "Error: nix not found in PATH" >&2
+                  exit 1
+                fi
+                REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+                cd "$REPO_ROOT"
+                ${scriptBody}
+              '';
+            }
+          );
         };
       in
       {
         # Aggregate packages from shared sub-flake outputs
         packages = {
-          junie = junieOutputs.packages.${system}.junie;
-          cortex-code = cortexCodeOutputs.packages.${system}.cortex-code;
-          codex-acp = codexAcpOutputs.packages.${system}.codex-acp;
-          air-cli = airCliOutputs.packages.${system}.air-cli;
+          inherit (junieOutputs.packages.${system}) junie;
+          inherit (cortexCodeOutputs.packages.${system}) cortex-code;
+          inherit (codexAcpOutputs.packages.${system}) codex-acp;
+          inherit (airCliOutputs.packages.${system}) air-cli;
           default = junieOutputs.packages.${system}.junie;
+        };
+
+        # Official RFC 166 formatter (tree-wide via nixfmt-tree)
+        formatter = pkgs.nixfmt-tree;
+
+        # Pure formatting and static-analysis checks run by `nix flake check`
+        checks = {
+          nix-format = pkgs.runCommandLocal "check-nix-format" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
+            cd ${self}
+            find . -name '*.nix' -exec nixfmt --check {} +
+            touch "$out"
+          '';
+
+          nix-statix = pkgs.runCommandLocal "check-nix-statix" { nativeBuildInputs = [ pkgs.statix ]; } ''
+            cd ${self}
+            statix check .
+            touch "$out"
+          '';
+
+          nix-deadnix = pkgs.runCommandLocal "check-nix-deadnix" { nativeBuildInputs = [ pkgs.deadnix ]; } ''
+            deadnix --fail --warn-used-underscore ${self}
+            touch "$out"
+          '';
+
+          nix-diagnose =
+            pkgs.runCommandLocal "check-nix-diagnose" { nativeBuildInputs = [ pkgs.nixf-diagnose ]; }
+              ''
+                cd ${self}
+                find . -name '*.nix' -exec nixf-diagnose {} +
+                touch "$out"
+              '';
+
+          shellcheck = pkgs.runCommandLocal "check-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+            cd ${self}
+            shellcheck scripts/*.sh scripts/lib/*.sh
+            touch "$out"
+          '';
         };
 
         # Aggregated devShell with repository management and development tools
@@ -78,7 +136,7 @@
           shellHook = ''
             echo "Nix Flakes Management Shell"
             echo "Available commands: nix run .#update-flakes, nix run .#ci-update-flakes, nix run .#update-junie, nix run .#update-cortex-code, nix run .#update-codex-acp, nix run .#update-air-cli"
-            echo "Dev tools: scc, shellcheck"
+            echo "Dev tools: scc, shellcheck, nixfmt, statix, deadnix, nixf-diagnose, nixd (run 'nix fmt' / 'nix flake check')"
           '';
         };
 
@@ -95,47 +153,67 @@
             echo "All flakes updated."
           '';
 
-          ci-update-flakes = mkUpdateApp "ci-update-flakes" "Run isolated per-flake updates, build verification, and AI failure triage" ''
-            exec bash scripts/ci_update_and_triage.sh "$@"
-          '';
+          ci-update-flakes =
+            mkUpdateApp "ci-update-flakes"
+              "Run isolated per-flake updates, build verification, and AI failure triage"
+              ''
+                exec bash scripts/ci_update_and_triage.sh "$@"
+              '';
 
           update-junie = mkUpdateApp "update-junie" "Update the Junie agent flake metadata and locks" ''
             exec bash scripts/update_junie.sh
           '';
 
-          update-cortex-code = mkUpdateApp "update-cortex-code" "Update the Cortex Code agent flake metadata and locks" ''
-            exec bash scripts/update_cortex_code.sh
-          '';
+          update-cortex-code =
+            mkUpdateApp "update-cortex-code" "Update the Cortex Code agent flake metadata and locks"
+              ''
+                exec bash scripts/update_cortex_code.sh
+              '';
 
-          update-codex-acp = mkUpdateApp "update-codex-acp" "Update the OpenAI Codex ACP flake metadata and locks" ''
-            exec bash scripts/update_codex_acp.sh
-          '';
+          update-codex-acp =
+            mkUpdateApp "update-codex-acp" "Update the OpenAI Codex ACP flake metadata and locks"
+              ''
+                exec bash scripts/update_codex_acp.sh
+              '';
 
-          update-air-cli = mkUpdateApp "update-air-cli" "Update the JetBrains Air CLI flake metadata and locks" ''
-            exec bash scripts/update_air_cli.sh
-          '';
+          update-air-cli =
+            mkUpdateApp "update-air-cli" "Update the JetBrains Air CLI flake metadata and locks"
+              ''
+                exec bash scripts/update_air_cli.sh
+              '';
         };
       }
-    ) // {
+    )
+    // {
       # Aggregate Home Manager modules from shared sub-flake outputs
       homeManagerModules = {
-        junie = junieOutputs.homeManagerModules.junie;
-        cortex-code = cortexCodeOutputs.homeManagerModules.cortex-code;
-        codex-acp = codexAcpOutputs.homeManagerModules.codex-acp;
-        air-cli = airCliOutputs.homeManagerModules.air-cli;
+        inherit (junieOutputs.homeManagerModules) junie;
+        inherit (cortexCodeOutputs.homeManagerModules) cortex-code;
+        inherit (codexAcpOutputs.homeManagerModules) codex-acp;
+        inherit (airCliOutputs.homeManagerModules) air-cli;
       };
 
       # Aggregate Overlays from shared sub-flake outputs
-      overlays = rec {
-        junie = junieOutputs.overlays.junie;
-        cortex-code = cortexCodeOutputs.overlays.cortex-code;
-        codex-acp = codexAcpOutputs.overlays.codex-acp;
-        air-cli = airCliOutputs.overlays.air-cli;
-        default = final: prev:
-          (junie final prev)
-          // (cortex-code final prev)
-          // (codex-acp final prev)
-          // (air-cli final prev);
-      };
+      overlays =
+        let
+          inherit (junieOutputs.overlays) junie;
+          inherit (cortexCodeOutputs.overlays) cortex-code;
+          inherit (codexAcpOutputs.overlays) codex-acp;
+          inherit (airCliOutputs.overlays) air-cli;
+        in
+        {
+          inherit
+            junie
+            cortex-code
+            codex-acp
+            air-cli
+            ;
+          default = nixpkgs.lib.composeManyExtensions [
+            junie
+            cortex-code
+            codex-acp
+            air-cli
+          ];
+        };
     };
 }

@@ -36,7 +36,7 @@ Derivations must never perform network operations at build time. All prebuilt bi
 
 ### Entering the Development Shell
 
-Always use the tools provided by the root development shell rather than relying on host-installed utilities (`nix` itself is intentionally inherited from the host so it stays compatible with your Nix distribution and `/etc/nix/nix.conf`). The dev shell includes the update/CI runtime helpers (`jq`, `curl`, `git`, `gh`, `gnused`, `gnugrep`, `gawk`, `findutils`) as well as development-only tools (`scc`, `shellcheck`) that are excluded from CI and update app closures:
+Always use the tools provided by the root development shell rather than relying on host-installed utilities (`nix` itself is intentionally inherited from the host so it stays compatible with your Nix distribution and `/etc/nix/nix.conf`). The dev shell includes the update/CI runtime helpers (`jq`, `curl`, `git`, `gh`, `gnused`, `gnugrep`, `gawk`, `findutils`) as well as development-only tools (`scc`, `shellcheck`, `nixfmt`, `statix`, `deadnix`, `nixf-diagnose`, `nixd`) that are excluded from CI and update app closures:
 
 ```bash
 nix develop
@@ -58,7 +58,13 @@ nix build ./pkgs/agents/junie
 nix build ./pkgs/tools/air-cli
 ```
 
-To run structural and evaluation checks across the repository and a sub-flake:
+To format all Nix files according to RFC 166:
+
+```bash
+nix fmt
+```
+
+To run structural, formatting, Nix static-analysis (`nixfmt`, `statix`, `deadnix`, `nixf-diagnose`), and `shellcheck` checks across the repository and a sub-flake:
 
 ```bash
 nix flake check
@@ -143,8 +149,10 @@ Before adding a new package, consult the [ACP Registry](https://github.com/agent
 
 ### Nix and Shell Guidelines
 
-* Ensure evaluations and builds produce zero Nix warnings (use `pkgs.stdenv.hostPlatform.system` rather than `pkgs.system`)
-* Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html) for all shell scripts and keep them passing `shellcheck` against the root [`.shellcheckrc`](./.shellcheckrc) (`pkgs.writeShellApplication` checks inline flake app wrappers during `nix flake check`, and `shellcheck` is included in `nix develop` for linting standalone scripts via `shellcheck scripts/*.sh`)
+* Format all `.nix` files with `nix fmt` (RFC 166 via `pkgs.nixfmt-tree`) and keep them passing `nix flake check` (`nixfmt --check`, `statix check` with root [`statix.toml`](./statix.toml), `deadnix --fail --warn-used-underscore`, and `nixf-diagnose`)
+* Follow modern Nixpkgs/`nix.dev` idioms: avoid `with` and `rec`, prefer `inherit` and `pkgs.lib.getExe`, prefix unused overlay parameters with `_`, and use `pkgs.stdenv.hostPlatform.system` rather than `pkgs.system`
+* Ensure evaluations and builds produce zero Nix warnings
+* Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html) for all shell scripts and keep them passing `shellcheck` against the root [`.shellcheckrc`](./.shellcheckrc) (verified automatically during `nix flake check`, and locally via `shellcheck scripts/*.sh scripts/lib/*.sh` in `nix develop`)
 * Never embed credentials, tokens, or network calls inside Nix build phases
 
 ### Markdown Style

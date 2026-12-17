@@ -1,10 +1,16 @@
-{ self, nixpkgs, utils, ... }:
+{
+  self,
+  nixpkgs,
+  utils,
+  ...
+}:
 
 let
   metadata = builtins.fromJSON (builtins.readFile ./metadata.json);
   supportedSystems = builtins.attrNames metadata.systems;
 in
-utils.lib.eachSystem supportedSystems (system:
+utils.lib.eachSystem supportedSystems (
+  system:
   let
     pkgs = import nixpkgs {
       inherit system;
@@ -22,18 +28,27 @@ utils.lib.eachSystem supportedSystems (system:
       buildInputs = [ juniePkg ];
     };
   }
-) // {
+)
+// {
   # Overlays
-  overlays = rec {
-    junie = final: prev: {
-      junie = self.packages.${final.stdenv.hostPlatform.system}.junie;
+  overlays =
+    let
+      junie = final: _prev: {
+        junie = self.packages.${final.stdenv.hostPlatform.system}.junie;
+      };
+    in
+    {
+      inherit junie;
+      default = junie;
     };
-    default = junie;
-  };
 
   # Home Manager Module
-  homeManagerModules = rec {
-    junie = import ./module.nix { inherit self metadata; };
-    default = junie;
-  };
+  homeManagerModules =
+    let
+      junie = import ./module.nix { inherit self metadata; };
+    in
+    {
+      inherit junie;
+      default = junie;
+    };
 }

@@ -1,10 +1,16 @@
-{ self, nixpkgs, utils, ... }:
+{
+  self,
+  nixpkgs,
+  utils,
+  ...
+}:
 
 let
   metadata = builtins.fromJSON (builtins.readFile ./metadata.json);
   supportedSystems = builtins.attrNames metadata.systems;
 in
-utils.lib.eachSystem supportedSystems (system:
+utils.lib.eachSystem supportedSystems (
+  system:
   let
     pkgs = import nixpkgs {
       inherit system;
@@ -22,18 +28,27 @@ utils.lib.eachSystem supportedSystems (system:
       buildInputs = [ airCliPkg ];
     };
   }
-) // {
+)
+// {
   # Overlays (exposes air-cli only to avoid shadowing nixpkgs#air)
-  overlays = rec {
-    air-cli = final: prev: {
-      air-cli = self.packages.${final.stdenv.hostPlatform.system}.air-cli;
+  overlays =
+    let
+      air-cli = final: _prev: {
+        air-cli = self.packages.${final.stdenv.hostPlatform.system}.air-cli;
+      };
+    in
+    {
+      inherit air-cli;
+      default = air-cli;
     };
-    default = air-cli;
-  };
 
   # Home Manager Module
-  homeManagerModules = rec {
-    air-cli = import ./module.nix { inherit self metadata; };
-    default = air-cli;
-  };
+  homeManagerModules =
+    let
+      air-cli = import ./module.nix { inherit self; };
+    in
+    {
+      inherit air-cli;
+      default = air-cli;
+    };
 }

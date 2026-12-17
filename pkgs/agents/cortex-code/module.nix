@@ -1,15 +1,20 @@
-{ self, metadata ? builtins.fromJSON (builtins.readFile ./metadata.json) }:
-{ config, lib, pkgs, ... }:
+{
+  self,
+  metadata ? builtins.fromJSON (builtins.readFile ./metadata.json),
+}:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.programs.cortex-code;
   jsonFormat = pkgs.formats.json { };
   system = pkgs.stdenv.hostPlatform.system;
   acpMeta = metadata.acp;
   isExternalAcp = (acpMeta.mode or "internal") == "external";
-  acpPackage =
-    if isExternalAcp
-    then import ./acp.nix { inherit pkgs metadata; }
-    else cfg.package;
+  acpPackage = if isExternalAcp then import ./acp.nix { inherit pkgs metadata; } else cfg.package;
 in
 {
   options.programs.cortex-code = {
@@ -22,7 +27,7 @@ in
     };
 
     settings = lib.mkOption {
-      type = jsonFormat.type;
+      inherit (jsonFormat) type;
       default = { };
       description = "Configuration written to ~/.snowflake/cortex/settings.json.";
     };
@@ -54,8 +59,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [ cfg.package ]
-      ++ lib.optional (cfg.acp.enable && isExternalAcp) acpPackage;
+    home.packages = [ cfg.package ] ++ lib.optional (cfg.acp.enable && isExternalAcp) acpPackage;
 
     home.file.".snowflake/cortex/settings.json" = lib.mkIf (cfg.settings != { }) {
       source = jsonFormat.generate "cortex-code-settings.json" cfg.settings;

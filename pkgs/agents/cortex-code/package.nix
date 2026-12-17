@@ -1,12 +1,14 @@
 { pkgs, metadata, ... }:
 
+let
+  systemMeta = metadata.systems.${pkgs.stdenv.hostPlatform.system};
+in
 pkgs.stdenv.mkDerivation {
   pname = "cortex-code";
-  version = metadata.version;
+  inherit (metadata) version;
 
   src = pkgs.fetchurl {
-    url = metadata.systems."${pkgs.stdenv.hostPlatform.system}".url;
-    sha256 = metadata.systems."${pkgs.stdenv.hostPlatform.system}".sha256;
+    inherit (systemMeta) url sha256;
   };
 
   nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -21,7 +23,7 @@ pkgs.stdenv.mkDerivation {
 
     # Handle NodeJS or Standalone binary distributions
     if [ -f "$out/share/cortex-code/dist/index.js" ]; then
-      makeWrapper ${pkgs.nodejs}/bin/node $out/bin/cortex-code \
+      makeWrapper "${pkgs.lib.getExe pkgs.nodejs}" $out/bin/cortex-code \
         --add-flags "$out/share/cortex-code/dist/index.js"
     elif [ -f "$out/share/cortex-code/cortex" ]; then
       chmod +x $out/share/cortex-code/cortex
@@ -43,10 +45,10 @@ pkgs.stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  meta = with pkgs.lib; {
+  meta = {
     description = "Snowflake Cortex Code Agent CLI (coco)";
     homepage = "https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli";
-    license = licenses.unfree;
+    license = pkgs.lib.licenses.unfree;
     platforms = builtins.attrNames metadata.systems;
     mainProgram = "cortex-code";
   };

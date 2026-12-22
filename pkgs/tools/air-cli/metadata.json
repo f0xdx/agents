@@ -1,17 +1,17 @@
 {
-  "version": "3.2.0",
+  "version": "3.3.0",
   "systems": {
     "x86_64-linux": {
-      "url": "https://download.jetbrains.com/air-cli/3.2.0/air-cli_3.2.0_linux_x86_64.tar.gz",
-      "sha256": "f3ab7647df9958eb829f0b60e4bc74108e9f3f15d604c3a3c85ff9f0273b3b41"
+      "url": "https://download.jetbrains.com/air-cli/3.3.0/air-cli_3.3.0_linux_x86_64.tar.gz",
+      "sha256": "b0542dea4db3a4f2ee85fc56ca850591c844e580df921ebe6e02d23ee7ad1b06"
     },
     "aarch64-linux": {
-      "url": "https://download.jetbrains.com/air-cli/3.2.0/air-cli_3.2.0_linux_arm64.tar.gz",
-      "sha256": "7f3ed8687e30d92a34130e1292ef14b3d83a08143960f4ebca419370c007b2d5"
+      "url": "https://download.jetbrains.com/air-cli/3.3.0/air-cli_3.3.0_linux_arm64.tar.gz",
+      "sha256": "eaf75ba045146adeeaec5aa1206f230d57740d6d7186853d240015e6ae965632"
     },
     "aarch64-darwin": {
-      "url": "https://download.jetbrains.com/air-cli/3.2.0/air-cli_3.2.0_darwin_arm64.tar.gz",
-      "sha256": "ee6ce3b73ad1e5fb0392e7095a0aefa8bb00b850aab53772c81e5a3cee36d9bc"
+      "url": "https://download.jetbrains.com/air-cli/3.3.0/air-cli_3.3.0_darwin_arm64.tar.gz",
+      "sha256": "3021bf4ea9da5d444bed64ed9bbe27e6b28c47644391309a084aab9c6f420b02"
     }
   }
 }

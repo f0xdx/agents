@@ -1,17 +1,17 @@
 {
-  "version": "4327.11",
+  "version": "4327.12",
   "systems": {
     "x86_64-linux": {
-      "url": "https://github.com/JetBrains/junie/releases/download/4327.11/junie-release-4327.11-linux-amd64.zip",
-      "sha256": "2b134358d379f2874e02d9c6f867f733bd14d3b98023f4ab06ee6266defd495e"
+      "url": "https://github.com/JetBrains/junie/releases/download/4327.12/junie-release-4327.12-linux-amd64.zip",
+      "sha256": "7c6ff49a85430448232d230a1d2115e1fdacf2767afbfe2a02196adedfa3a4c1"
     },
     "aarch64-linux": {
-      "url": "https://github.com/JetBrains/junie/releases/download/4327.11/junie-release-4327.11-linux-aarch64.zip",
-      "sha256": "d070bba951c82a686efa04ca80fd2da8ae7f9c64faf36f2d783032488a7b9681"
+      "url": "https://github.com/JetBrains/junie/releases/download/4327.12/junie-release-4327.12-linux-aarch64.zip",
+      "sha256": "4bcd6f997f9415bdf88c0627e2ca01dae5e82f5274a80af0c085d786103ad508"
     },
     "aarch64-darwin": {
-      "url": "https://github.com/JetBrains/junie/releases/download/4327.11/junie-release-4327.11-macos-aarch64.zip",
-      "sha256": "32abe586c11bfc275f9c76d40d8c92e045b46397673d0f9422a87cb14efc2084"
+      "url": "https://github.com/JetBrains/junie/releases/download/4327.12/junie-release-4327.12-macos-aarch64.zip",
+      "sha256": "14550dc3d01909b499bfb8190d26125485a8da08ec7c86331ecd537bd6458f69"
     }
   },
   "acp": {
